@@ -1523,6 +1523,14 @@ namespace FlowerShop
                 Console.WriteLine($"Вивантажено записів: {count}");
                 Console.WriteLine($"Файл: {path}");
             }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Такої папки не існує: {path}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав на запис у цей файл або папку (або вказано папку замість файлу).");
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося записати: {e.Message}");
@@ -1570,6 +1578,18 @@ namespace FlowerShop
             {
                 return File.ReadAllLines(path, Encoding.UTF8);
             }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Файл не знайдено: {path}");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Такої папки не існує: {path}");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав на читання (або вказано папку замість файлу).");
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося прочитати файл: {e.Message}");
@@ -1584,6 +1604,7 @@ namespace FlowerShop
             if (lines == null) return;
 
             bool replace = false;
+            replace = ReadBool("Замінити всі наявні записи прочитаними? (так — замінити, ні — додати): ");
             if (replace)
             {
                 count = 0;       // чистимо лише після того, як файл успішно прочитано
@@ -1615,8 +1636,8 @@ namespace FlowerShop
                 read++;
                 if (count == Capacity)
                 {
-                    Console.WriteLine("Сховище переповнене, решту рядків пропущено.");
-                    break;
+                    outside++;   // лічимо, скільки рядків не вмістилося
+                    continue;
                 }
 
                 int n = SplitCsvLine(lines[i], parts);
@@ -1656,6 +1677,8 @@ namespace FlowerShop
             Console.WriteLine($"Прочитано рядків: {read}");
             Console.WriteLine($"Прийнято: {accepted}");
             Console.WriteLine($"Відкинуто: {rejected}");
+            if (outside > 0)
+                Console.WriteLine($"Не вмістилося (сховище на {Capacity} записів заповнене): {outside}");
             for (int i = 0; i < rejected; i++)
             {
                 Console.WriteLine("  " + problems[i]);
