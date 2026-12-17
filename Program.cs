@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace FlowerShop
@@ -50,13 +51,18 @@ namespace FlowerShop
         static int nextUserId = 1;
         static int currentUser = -1;                             // індекс того, хто увійшов; -1 — ніхто
 
+        static bool dirty = false;   // є незбережені зміни (ставлять методи, що правлять дані; скидає збереження/завантаження)
+
         static readonly string[] MonthNames = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
                                                 "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
 
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            ShowFilePaths();
+            LoadAll();        // довідник, користувачі, потім записи
             EnsureAdmin();
+            dirty = false;    // автостворений адмін не вважається зміною
 
             string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
                                "Лілії", "Гербери", "Півонії", "Фікуси" };
@@ -68,6 +74,7 @@ namespace FlowerShop
                 RunMenu(kinds, weekDays);
                 currentUser = -1;   // вийшов з облікового запису — знову екран входу
             }
+            AskSaveOnExit();
             Console.WriteLine("До побачення.");
         }
 
@@ -150,6 +157,11 @@ namespace FlowerShop
                     case "15": ShowPivot(); Pause(); break;
                     case "16": CharExperiment(); Pause(); break;
                     case "17": ChangePassword(); Pause(); break;
+                    case "18": if (RequireAdmin()) SaveAll(); Pause(); break;
+                    case "19":
+                        if (!LoadFromMenu()) running = false;   // обліковий запис зник після завантаження
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Ви вийшли з облікового запису."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -182,6 +194,8 @@ namespace FlowerShop
             Console.WriteLine("15 — зведена таблиця (види × місяці)");
             Console.WriteLine("16 — дослід із кодами символів");
             Console.WriteLine("17 — змінити пароль");
+            if (admin) Console.WriteLine("18 — зберегти дані у файли");
+            if (admin) Console.WriteLine("19 — завантажити дані з файлів");
             Console.WriteLine("0 — вийти з облікового запису");
             Console.Write("Ваш вибір: ");
         }
@@ -342,6 +356,7 @@ namespace FlowerShop
             needsWater[count] = water;
             count++;   // лише після всіх присвоєнь
             nextId++;
+            dirty = true;
         }
 
         // Пункт 5: збирає всі поля у локальні змінні й лише потім пише в масиви
@@ -574,6 +589,7 @@ namespace FlowerShop
             deliveryDates[index] = EditDate($"Дата завозу [{deliveryDates[index]:dd.MM.yyyy}]: ", deliveryDates[index]);
             needsWater[index] = EditBool($"Потребує поливу [{(needsWater[index] ? "так" : "ні")}] (так/ні): ", needsWater[index]);
 
+            dirty = true;
             Console.WriteLine($"Позицію №{id} змінено.");
         }
 
@@ -617,6 +633,7 @@ namespace FlowerShop
             }
             count--;   // остання комірка тепер поза count; наступне додавання її перезапише
 
+            dirty = true;
             Console.WriteLine($"Позицію №{id} видалено. Лишилося записів: {count}.");
         }
 
@@ -794,6 +811,7 @@ namespace FlowerShop
             catActive[catCount] = true;
             catCount++;
             nextCatId++;
+            dirty = true;
         }
 
         // Пошук назви без урахування регістру: позиція або -1
@@ -885,6 +903,7 @@ namespace FlowerShop
                 return;
             }
             catActive[index] = !catActive[index];
+            dirty = true;
             Console.WriteLine($"Вид «{catNames[index]}» тепер {(catActive[index] ? "активний" : "вимкнений")}.");
         }
 
@@ -1104,6 +1123,7 @@ namespace FlowerShop
             userActive[userCount] = true;
             userCount++;   // лише після всіх присвоєнь
             nextUserId++;
+            dirty = true;
         }
 
         // При порожньому сховищі програма сама створює першого адміністратора,
@@ -1125,9 +1145,9 @@ namespace FlowerShop
                 return false;
             }
             string login = ReadText("Логін (3-20 символів): ", 3, 20);
-            if (login.Contains(' '))
+            if (login.Contains(' ') || login.Contains(';'))
             {
-                Console.WriteLine("Логін не може містити пробіли.");
+                Console.WriteLine("Логін не може містити пробіли та символ «;».");
                 return false;
             }
             for (int i = 0; i < userCount; i++)
@@ -1193,7 +1213,296 @@ namespace FlowerShop
                 return;
             }
             hashes[currentUser] = PasswordHash(first);
+            dirty = true;
             Console.WriteLine("Пароль змінено.");
+        }
+
+        // ---------- Лабораторна 15: збереження й завантаження ----------
+        // Формат: один запис = один рядок, поля через «;», дата дд.мм.рррр, дробове з крапкою, bool як 1/0.
+        // records.txt:    код;назва;код виду;висота;ціна;кількість;дата завозу;полив
+        // categories.txt: код;назва;активний
+        // users.txt:      код;логін;відбиток пароля;прізвище та ім'я;роль;активний
+
+        const string RecordsFile = "records.txt";
+        const string CategoriesFile = "categories.txt";
+        const string UsersFile = "users.txt";
+
+        // Шлях до файлу в папці програми (bin\Debug\...), а не поруч із кодом
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static void ShowFilePaths()
+        {
+            Console.WriteLine("Файли даних:");
+            Console.WriteLine("  " + PathTo(RecordsFile));
+            Console.WriteLine("  " + PathTo(CategoriesFile));
+            Console.WriteLine("  " + PathTo(UsersFile));
+        }
+
+        // Роздільник усередині тексту зіпсував би рядок, тому при записі міняємо його на кому
+        static string Clean(string value)
+        {
+            return value.Replace(';', ',');
+        }
+
+        static bool SaveRecords()
+        {
+            string[] lines = new string[count];   // count, а не Capacity — інакше у файлі будуть порожні рядки
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = ids[i] + ";"
+                         + Clean(names[i]) + ";"
+                         + kindIds[i] + ";"
+                         + Clean(heights[i]) + ";"
+                         + prices[i].ToString(CultureInfo.InvariantCulture) + ";"
+                         + quantities[i] + ";"
+                         + deliveryDates[i].ToString("dd.MM.yyyy") + ";"
+                         + (needsWater[i] ? "1" : "0");
+            }
+            try
+            {
+                File.WriteAllLines(PathTo(RecordsFile), lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів: {count}.");
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
+                return false;
+            }
+        }
+
+        static bool SaveCategories()
+        {
+            string[] lines = new string[catCount];
+            for (int i = 0; i < catCount; i++)
+            {
+                lines[i] = catIds[i] + ";" + Clean(catNames[i]) + ";" + (catActive[i] ? "1" : "0");
+            }
+            try
+            {
+                File.WriteAllLines(PathTo(CategoriesFile), lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено видів: {catCount}.");
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Не вдалося зберегти довідник: {e.Message}");
+                return false;
+            }
+        }
+
+        static bool SaveUsers()
+        {
+            string[] lines = new string[userCount];
+            for (int i = 0; i < userCount; i++)
+            {
+                lines[i] = userIds[i] + ";" + logins[i] + ";"
+                         + hashes[i].ToString(CultureInfo.InvariantCulture) + ";"
+                         + Clean(fullNames[i]) + ";" + roles[i] + ";" + (userActive[i] ? "1" : "0");
+            }
+            try
+            {
+                File.WriteAllLines(PathTo(UsersFile), lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено користувачів: {userCount}.");
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Не вдалося зберегти користувачів: {e.Message}");
+                return false;
+            }
+        }
+
+        // Усі три сутності одним викликом; ознаку змін скидаємо, лише якщо все вдалося
+        static bool SaveAll()
+        {
+            bool ok = SaveCategories();
+            ok = SaveUsers() && ok;
+            ok = SaveRecords() && ok;
+            if (ok) dirty = false;
+            return ok;
+        }
+
+        static void LoadCategories()
+        {
+            string path = PathTo(CategoriesFile);
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл довідника не знайдено, починаємо з порожнього довідника.");
+                return;
+            }
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            catCount = 0;   // інакше завантаження додасть види до наявних
+            nextCatId = 1;
+            int skipped = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;   // порожній останній рядок
+                if (catCount == CatCapacity)
+                {
+                    Console.WriteLine("Довідник переповнений, решту рядків пропущено.");
+                    break;
+                }
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 3) { skipped++; continue; }   // битий рядок
+                if (!int.TryParse(parts[0], out int id) || parts[1].Length == 0 ||
+                    (parts[2] != "1" && parts[2] != "0"))
+                {
+                    skipped++;
+                    continue;
+                }
+                catIds[catCount] = id;
+                catNames[catCount] = parts[1];
+                catActive[catCount] = parts[2] == "1";
+                catCount++;
+                if (id >= nextCatId) nextCatId = id + 1;   // нові коди не повторять завантажені
+            }
+            Console.WriteLine($"Довідник: завантажено {catCount}, пропущено битих рядків: {skipped}.");
+        }
+
+        static void LoadUsers()
+        {
+            string path = PathTo(UsersFile);
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл користувачів не знайдено, починаємо з порожнього списку.");
+                return;
+            }
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            userCount = 0;
+            nextUserId = 1;
+            int skipped = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                if (userCount == UserCapacity)
+                {
+                    Console.WriteLine("Список користувачів переповнений, решту рядків пропущено.");
+                    break;
+                }
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 6) { skipped++; continue; }
+                if (!int.TryParse(parts[0], out int id) || parts[1].Length == 0 ||
+                    !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int hash) ||
+                    parts[3].Length == 0 ||
+                    (parts[4] != RoleUser && parts[4] != RoleAdmin) ||
+                    (parts[5] != "1" && parts[5] != "0"))
+                {
+                    skipped++;
+                    continue;
+                }
+                userIds[userCount] = id;
+                logins[userCount] = parts[1];
+                hashes[userCount] = hash;
+                fullNames[userCount] = parts[3];
+                roles[userCount] = parts[4];
+                userActive[userCount] = parts[5] == "1";
+                userCount++;
+                if (id >= nextUserId) nextUserId = id + 1;
+            }
+            Console.WriteLine($"Користувачі: завантажено {userCount}, пропущено битих рядків: {skipped}.");
+        }
+
+        // Записи завантажують ПІСЛЯ довідника: код виду звіряється з довідником
+        static void LoadRecords()
+        {
+            string path = PathTo(RecordsFile);
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл записів не знайдено, починаємо з порожнього сховища.");
+                return;
+            }
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            count = 0;   // без цього записи додалися б до наявних і подвоїлися
+            nextId = 1;
+            int skipped = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;   // порожній останній рядок — не запис
+                if (count == Capacity)
+                {
+                    Console.WriteLine("Сховище переповнене, решту рядків пропущено.");
+                    break;
+                }
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 8) { skipped++; continue; }   // неповний рядок не обвалить parts[7]
+                if (!int.TryParse(parts[0], out int id) || parts[1].Length == 0 ||
+                    !int.TryParse(parts[2], out int kindId) || CategoryIndex(kindId) == -1 ||
+                    !double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double price) ||
+                    !int.TryParse(parts[5], out int quantity) ||
+                    !DateTime.TryParseExact(parts[6], "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                                            DateTimeStyles.None, out DateTime date) ||
+                    (parts[7] != "1" && parts[7] != "0"))
+                {
+                    skipped++;
+                    continue;
+                }
+                ids[count] = id;
+                names[count] = parts[1];
+                kindIds[count] = kindId;
+                heights[count] = parts[3];
+                prices[count] = price;
+                quantities[count] = quantity;
+                deliveryDates[count] = date;
+                needsWater[count] = parts[7] == "1";
+                count++;
+                if (id >= nextId) nextId = id + 1;
+            }
+            Console.WriteLine($"Записи: завантажено {count}, пропущено битих рядків: {skipped}.");
+        }
+
+        // Порядок важливий: довідник → користувачі → записи
+        static void LoadAll()
+        {
+            LoadCategories();
+            LoadUsers();
+            LoadRecords();
+            dirty = false;
+        }
+
+        static int FindUserByLogin(string login)
+        {
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower()) return i;
+            }
+            return -1;
+        }
+
+        // Пункт 19; false — поточного користувача більше немає, потрібен повторний вхід
+        static bool LoadFromMenu()
+        {
+            if (!RequireAdmin()) return true;
+            if (dirty && !ReadBool("Є незбережені зміни, вони пропадуть. Продовжити? (так/ні): "))
+            {
+                Console.WriteLine("Скасовано.");
+                return true;
+            }
+            string login = logins[currentUser];
+            LoadAll();
+            EnsureAdmin();
+            dirty = false;
+            int index = FindUserByLogin(login);
+            if (index == -1 || roles[index] != RoleAdmin)
+            {
+                Console.WriteLine("Вашого облікового запису в завантажених даних немає (або роль змінилася). Увійдіть знову.");
+                return false;
+            }
+            currentUser = index;   // індекси користувачів могли змінитися
+            return true;
+        }
+
+        // При виході: якщо після останнього збереження щось змінювалося — питаємо
+        static void AskSaveOnExit()
+        {
+            if (!dirty) return;
+            if (ReadBool("Є незбережені зміни. Зберегти перед виходом? (так/ні): "))
+            {
+                SaveAll();
+            }
         }
 
         // ---------- Введення з перевіркою ----------
