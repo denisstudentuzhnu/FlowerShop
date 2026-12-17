@@ -33,7 +33,7 @@ namespace FlowerShop
                         Pause();
                         break;
                     case "2":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowDiscountTable();
                         Pause();
                         break;
                     case "3":
@@ -75,6 +75,31 @@ namespace FlowerShop
             Console.WriteLine("  7. Дата завозу        — DateTime");
             Console.WriteLine("  8. Потребує поливу    — bool");
             Console.WriteLine("Підсумкова величина: товар, що залежався понад 7 днів.");
+        }
+
+        // Пункт 2: табулювання ціни залежно від кількості днів, які товар пролежав
+        static void ShowDiscountTable()
+        {
+            const double basePrice = 120.0;   // початкова ціна рослини, грн
+            const double dayDiscount = 0.04;  // знижка за кожен день зберігання (4 %)
+
+            double from = 0.0;   // початок проміжку, днів
+            double to = 8.0;     // кінець проміжку, днів
+            double step = 0.5;   // дробовий крок
+
+            Console.WriteLine("Ціна рослини залежно від тривалості зберігання");
+            Console.WriteLine($"{"Днів",8}{"Знижка, %",12}{"Ціна, грн",14}{"Примітка",14}");
+            Console.WriteLine(new string('-', 48));
+
+            // 1e-9 — запас, щоб остання стрічка не зникла через похибку дробових чисел
+            for (double days = from; days <= to + 1e-9; days += step)
+            {
+                double discount = dayDiscount * days * 100;        // знижка у відсотках
+                double price = basePrice * (1 - dayDiscount * days); // ціна зі знижкою
+                string note = days > 7 ? "залежався" : "";         // позначка для товару понад 7 днів
+
+                Console.WriteLine($"{days,8:F1}{discount,12:F1}{price,14:F2}{note,14}");
+            }
         }
     }
 }
