@@ -10,22 +10,31 @@ namespace FlowerShop
         const double DayDiscount = 0.04;  // знижка за кожен день зберігання (4 %)
         const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
         const double MaxDays = 25.0;      // за 25 днів знижка сягає 100 %, далі ціна була б від'ємною
-        const int Capacity = 100;         // місткість масиву цін
+        const int Capacity = 100;         // місткість сховища (однакова для всіх масивів)
+        const int KindCount = 8;          // кількість видів у довіднику (поки що вводиться кодом)
+        const int MaxQuantity = 10000;    // верхня межа кількості, шт
         const double MaxPrice = 10000.0;  // верхня межа ціни одного запису, грн
+
+
+        // ---------- Сховище: паралельні масиви (один запис = один індекс) ----------
+        static int[] ids = new int[Capacity];                 // код (призначає програма)
+        static string[] names = new string[Capacity];         // назва рослини
+        static int[] kindIds = new int[Capacity];             // код виду (довідник буде в роботі 12)
+        static string[] heights = new string[Capacity];       // висота
+        static double[] prices = new double[Capacity];        // ціна, грн
+        static int[] quantities = new int[Capacity];          // кількість, шт
+        static DateTime[] deliveryDates = new DateTime[Capacity]; // дата завозу
+        static bool[] needsWater = new bool[Capacity];        // потребує поливу
+        static int count = 0;    // скільки комірок зайнято
+        static int nextId = 1;   // наступний код; окремо від count
 
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
 
-            // Довідники — локальні масиви Main; методи отримують їх параметрами
             string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
                                "Лілії", "Гербери", "Півонії", "Фікуси" };
             string[] weekDays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
-
-            // Єдиний масив цін і лічильник заповнених місць живуть у Main;
-            // методи отримують їх лише параметрами
-            double[] prices = new double[Capacity];
-            int count = 0;
 
             bool running = true;
 
@@ -40,21 +49,6 @@ namespace FlowerShop
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ShowDiscountTable(); Pause(); break;
                     case "3": ShowDeliveryTable(kinds, weekDays); Pause(); break;
-                    case "4":
-                        double newPrice = ReadDouble($"Ціна рослини, грн (0-{MaxPrice}): ", 0, MaxPrice);
-                        AddValue(prices, ref count, newPrice, Capacity);
-                        Console.WriteLine($"Позицій у списку: {count}.");
-                        Pause();
-                        break;
-                    case "5": PrintValues(prices, count); Pause(); break;
-                    case "6": ShowStatistics(prices, count); Pause(); break;
-                    case "7":
-                        int number = ReadInt("Номер позиції для видалення: ", int.MinValue, int.MaxValue);
-                        RemoveAt(prices, ref count, number);
-                        Console.WriteLine($"Позицій у списку: {count}.");
-                        Pause();
-                        break;
-                    case "8": ShowPassingDemo(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -72,11 +66,6 @@ namespace FlowerShop
             Console.WriteLine("1 — довідка про застосунок");
             Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
             Console.WriteLine("3 — завіз квітів за тиждень");
-            Console.WriteLine("4 — додати ціну до списку");
-            Console.WriteLine("5 — показати список цін");
-            Console.WriteLine("6 — показати статистику");
-            Console.WriteLine("7 — видалити позицію за номером");
-            Console.WriteLine("8 — дослід: значиме й посилальне передавання");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -218,164 +207,6 @@ namespace FlowerShop
             Console.WriteLine($"{grandTotal,8}");
         }
 
-        // ---------- Робота з масивом цін (масив і лічильник — лише параметри) ----------
-
-        // Додає ціну в кінець масиву. Масив іде без ref (він посилальний),
-        // лічильник — з ref, інакше збільшення «забулося» б після виходу з методу
-        static void AddValue(double[] values, ref int count, double newValue, int capacity)
-        {
-            if (count == capacity)
-            {
-                Console.WriteLine("Місця більше немає.");
-                return;
-            }
-
-            values[count] = newValue;
-            count++;
-        }
-
-        // Видаляє елемент із номером index (нумерація з 1, як у таблиці), зсуваючи решту вліво.
-        // Неправильний номер — повідомлення й вихід без змін
-        static void RemoveAt(double[] values, ref int count, int index)
-        {
-            if (index < 1 || index > count)
-            {
-                Console.WriteLine($"Немає позиції з номером {index}. Список не змінено.");
-                return;
-            }
-
-            double removed = values[index - 1];
-
-            // Кожен наступний елемент стає на місце попереднього
-            for (int i = index - 1; i < count - 1; i++)
-            {
-                values[i] = values[i + 1];
-            }
-
-            count--;
-            values[count] = 0; // звільнене місце не тримає старе значення
-
-            Console.WriteLine($"Видалено позицію № {index} ({removed:F2} грн).");
-        }
-
-        // Виводить перші count елементів таблицею з номерами
-        static void PrintValues(double[] values, int count)
-        {
-            if (count == 0)
-            {
-                Console.WriteLine("Список порожній.");
-                return;
-            }
-
-            Console.WriteLine("Список цін");
-            Console.WriteLine($"{"№",4}{"Ціна, грн",14}");
-            Console.WriteLine(new string('-', 18));
-
-            for (int i = 0; i < count; i++)
-            {
-                Console.WriteLine($"{i + 1,4}{values[i],14:F2}");
-            }
-        }
-
-        // Повертає два результати: суму та середнє (out-параметри)
-        static void Statistics(double[] values, int count, out double sum, out double average)
-        {
-            sum = 0;
-            for (int i = 0; i < count; i++)
-            {
-                sum += values[i];
-            }
-
-            // count > 0: без перевірки порожній набір дав би NaN
-            average = count > 0 ? sum / count : 0;
-        }
-
-        // Шукає найбільше значення й його номер (з 1). Повертає false для порожнього набору
-        static bool FindMax(double[] values, int count, out double max, out int number)
-        {
-            max = 0;
-            number = 0;
-
-            if (count == 0)
-            {
-                return false;
-            }
-
-            max = values[0];
-            number = 1;
-            for (int i = 1; i < count; i++)
-            {
-                if (values[i] > max)
-                {
-                    max = values[i];
-                    number = i + 1;
-                }
-            }
-
-            return true;
-        }
-
-        // Збирає результати Statistics і FindMax та виводить їх; сама нічого не читає
-        static void ShowStatistics(double[] values, int count)
-        {
-            if (!FindMax(values, count, out double max, out int number))
-            {
-                Console.WriteLine("Список порожній — статистики немає.");
-                return;
-            }
-
-            Statistics(values, count, out double sum, out double average);
-
-            Console.WriteLine($"Позицій:          {count}");
-            Console.WriteLine($"Сума цін:         {sum:F2} грн");
-            Console.WriteLine($"Середня ціна:     {average:F2} грн");
-            Console.WriteLine($"Найдорожча:       {max:F2} грн (№ {number})");
-        }
-
-        // ---------- Дослід: значиме проти посилального ----------
-
-        // Намагається змінити int-параметр: змінюється лише копія
-        static void TryChangeInt(int value)
-        {
-            value = value + 100;
-            Console.WriteLine($"  всередині TryChangeInt: value = {value}");
-        }
-
-        // Змінює елемент масиву: масив один і той самий, тому зміна видна ззовні
-        static void ChangeElement(double[] values)
-        {
-            values[0] = values[0] + 100;
-            Console.WriteLine($"  всередині ChangeElement: values[0] = {values[0]}");
-        }
-
-        // Пастка: підміна масиву цілком змінює лише копію посилання
-        static void ReplaceArray(double[] values)
-        {
-            values = new double[] { 1, 2, 3 };
-            Console.WriteLine($"  всередині ReplaceArray: values[0] = {values[0]}");
-        }
-
-        // Виводить стан до й після кожного виклику
-        static void ShowPassingDemo()
-        {
-            int price = 50;
-            double[] prices = { 50, 70, 90 };
-
-            Console.WriteLine("1. Значиме (int) без ref");
-            Console.WriteLine($"  до:    price = {price}");
-            TryChangeInt(price);
-            Console.WriteLine($"  після: price = {price}");
-
-            Console.WriteLine("2. Посилальне (масив): зміна елемента");
-            Console.WriteLine($"  до:    prices[0] = {prices[0]}");
-            ChangeElement(prices);
-            Console.WriteLine($"  після: prices[0] = {prices[0]}");
-
-            Console.WriteLine("3. Посилальне (масив): підміна цілком");
-            Console.WriteLine($"  до:    prices[0] = {prices[0]}");
-            ReplaceArray(prices);
-            Console.WriteLine($"  після: prices[0] = {prices[0]}");
-        }
 
         // ---------- Введення з перевіркою ----------
 
@@ -428,5 +259,6 @@ namespace FlowerShop
                 }
             }
         }
+
     }
 }
