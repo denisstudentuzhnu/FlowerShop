@@ -48,6 +48,12 @@ namespace FlowerShop
                         break;
                     case "5": PrintValues(prices, count); Pause(); break;
                     case "6": ShowStatistics(prices, count); Pause(); break;
+                    case "7":
+                        int number = ReadInt("Номер позиції для видалення: ", int.MinValue, int.MaxValue);
+                        RemoveAt(prices, ref count, number);
+                        Console.WriteLine($"Позицій у списку: {count}.");
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -68,6 +74,7 @@ namespace FlowerShop
             Console.WriteLine("4 — додати ціну до списку");
             Console.WriteLine("5 — показати список цін");
             Console.WriteLine("6 — показати статистику");
+            Console.WriteLine("7 — видалити позицію за номером");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -223,6 +230,30 @@ namespace FlowerShop
 
             values[count] = newValue;
             count++;
+        }
+
+        // Видаляє елемент із номером index (нумерація з 1, як у таблиці), зсуваючи решту вліво.
+        // Неправильний номер — повідомлення й вихід без змін
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 1 || index > count)
+            {
+                Console.WriteLine($"Немає позиції з номером {index}. Список не змінено.");
+                return;
+            }
+
+            double removed = values[index - 1];
+
+            // Кожен наступний елемент стає на місце попереднього
+            for (int i = index - 1; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            count--;
+            values[count] = 0; // звільнене місце не тримає старе значення
+
+            Console.WriteLine($"Видалено позицію № {index} ({removed:F2} грн).");
         }
 
         // Виводить перші count елементів таблицею з номерами
