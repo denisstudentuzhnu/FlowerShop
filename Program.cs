@@ -6,11 +6,6 @@ namespace FlowerShop
 {
     internal class Program
     {
-        // Довідники лежать у масивах фіксованої довжини, спільних для методів таблиці завозу
-        static readonly string[] Kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
-                                           "Лілії", "Гербери", "Півонії", "Фікуси" };
-        static readonly string[] WeekDays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
-
         const double BasePrice = 120.0;   // початкова ціна рослини, грн
         const double DayDiscount = 0.04;  // знижка за кожен день зберігання (4 %)
         const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
@@ -19,6 +14,12 @@ namespace FlowerShop
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+
+            // Довідники — локальні масиви Main; методи отримують їх параметрами
+            string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
+                               "Лілії", "Гербери", "Півонії", "Фікуси" };
+            string[] weekDays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
             bool running = true;
 
             while (running)
@@ -31,7 +32,7 @@ namespace FlowerShop
                 {
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ShowDiscountTable(); Pause(); break;
-                    case "3": ShowDeliveryTable(); Pause(); break;
+                    case "3": ShowDeliveryTable(kinds, weekDays); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -138,17 +139,17 @@ namespace FlowerShop
         // ---------- Пункт 3: таблиця завозу ----------
 
         // Питає розміри таблиці та будує її
-        static void ShowDeliveryTable()
+        static void ShowDeliveryTable(string[] kinds, string[] weekDays)
         {
-            int rows = ReadInt($"Кількість видів (1-{Kinds.Length}): ", 1, Kinds.Length);
-            int cols = ReadInt($"Кількість днів (1-{WeekDays.Length}): ", 1, WeekDays.Length);
+            int rows = ReadInt($"Кількість видів (1-{kinds.Length}): ", 1, kinds.Length);
+            int cols = ReadInt($"Кількість днів (1-{weekDays.Length}): ", 1, weekDays.Length);
 
             Console.WriteLine();
-            PrintDeliveryTable(rows, cols);
+            PrintDeliveryTable(kinds, weekDays, rows, cols);
         }
 
         // Таблиця «види × дні тижня» з підсумками по рядках, стовпцях і загальним
-        static void PrintDeliveryTable(int rows, int cols)
+        static void PrintDeliveryTable(string[] kinds, string[] weekDays, int rows, int cols)
         {
             int[] colSums = new int[cols];
             int grandTotal = 0;
@@ -159,7 +160,7 @@ namespace FlowerShop
             Console.Write($"{"Вид",-14}");
             for (int col = 0; col < cols; col++)
             {
-                Console.Write($"{WeekDays[col],8}");
+                Console.Write($"{weekDays[col],8}");
             }
             Console.WriteLine($"{"Разом",8}");
             Console.WriteLine(new string('-', lineWidth));
@@ -167,7 +168,7 @@ namespace FlowerShop
             for (int row = 0; row < rows; row++)
             {
                 int rowSum = 0; // свіжий лічильник для кожного рядка
-                Console.Write($"{Kinds[row],-14}");
+                Console.Write($"{kinds[row],-14}");
 
                 for (int col = 0; col < cols; col++)
                 {
