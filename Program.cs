@@ -35,6 +35,8 @@ namespace FlowerShop
         static int catCount = 0;
         static int nextCatId = 1;
 
+        static readonly string[] MonthNames = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
+                                                "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
 
         static void Main(string[] args)
         {
@@ -68,6 +70,7 @@ namespace FlowerShop
                     case "12": PrintCategories(); Pause(); break;
                     case "13": AddCategory(); Pause(); break;
                     case "14": ToggleCategory(); Pause(); break;
+                    case "15": ShowPivot(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -96,6 +99,7 @@ namespace FlowerShop
             Console.WriteLine("12 — довідник видів");
             Console.WriteLine("13 — додати вид у довідник");
             Console.WriteLine("14 — вимкнути / увімкнути вид");
+            Console.WriteLine("15 — зведена таблиця (види × місяці)");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -786,6 +790,106 @@ namespace FlowerShop
                     Console.WriteLine("Помилка: цей вид вимкнено.");
                 else
                     return id;
+            }
+        }
+
+        // ---------- Лабораторна 12: зведена таблиця ----------
+
+        // Рядки — види довідника, стовпці — місяці року завозу.
+        // mode 1 — кількість позицій, mode 2 — сума штук (quantities). Нічого не виводить.
+        // skipped — скільки записів не потрапило в таблицю (інший рік або невідомий вид).
+        static int[,] BuildGrid(int mode, int year, out int skipped)
+        {
+            int[,] grid = new int[catCount, 12];
+            skipped = 0;
+            for (int k = 0; k < count; k++)
+            {
+                int row = CategoryIndex(kindIds[k]);
+                int col = deliveryDates[k].Month - 1;   // місяць 1..12 → індекс 0..11
+                if (row < 0 || deliveryDates[k].Year != year)
+                {
+                    skipped++;
+                    continue;
+                }
+                grid[row, col] += mode == 1 ? 1 : quantities[k];
+            }
+            return grid;
+        }
+
+        // Виведення сітки з підсумками рядків, стовпців і загальним; повертає
+        // суму підсумків рядків і суму підсумків стовпців для перевірки
+        static void PrintGrid(int[,] grid, out int sumOfRowTotals, out int sumOfColTotals)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+            int[] colTotals = new int[cols];
+            int grandTotal = 0;
+            sumOfRowTotals = 0;
+
+            Console.Write($"{"Вид",-14}");
+            for (int j = 0; j < cols; j++) Console.Write($"{MonthNames[j],6}");
+            Console.WriteLine($"{"Разом",8}");
+            Console.WriteLine(new string('-', 14 + 6 * cols + 8));
+
+            for (int i = 0; i < rows; i++)
+            {
+                int rowTotal = 0;   // свій для кожного рядка
+                string label = catNames[i] + (catActive[i] ? "" : "*");
+                Console.Write($"{label,-14}");
+                for (int j = 0; j < cols; j++)
+                {
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
+                    Console.Write($"{grid[i, j],6}");
+                }
+                Console.WriteLine($"{rowTotal,8}");
+                grandTotal += rowTotal;
+                sumOfRowTotals += rowTotal;
+            }
+
+            Console.WriteLine(new string('-', 14 + 6 * cols + 8));
+            Console.Write($"{"Разом",-14}");
+            sumOfColTotals = 0;
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{colTotals[j],6}");
+                sumOfColTotals += colTotals[j];
+            }
+            Console.WriteLine($"{grandTotal,8}");
+        }
+
+        // Пункт 15: запитує рік, показує таблицю й дає перемкнути режим
+        static void ShowPivot()
+        {
+            if (catCount == 0)
+            {
+                Console.WriteLine("Довідник порожній, таблицю будувати нема з чого.");
+                return;
+            }
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            int year = ReadInt($"Рік завозу (2000-{DateTime.Today.Year}): ", 2000, DateTime.Today.Year);
+            int mode = ReadInt("Режим: 1 — кількість позицій, 2 — кількість штук: ", 1, 2);
+
+            while (true)
+            {
+                Console.WriteLine();
+                Console.WriteLine($"Зведена таблиця за {year} р.: {(mode == 1 ? "кількість позицій" : "кількість штук")}");
+                int[,] grid = BuildGrid(mode, year, out int skipped);
+                PrintGrid(grid, out int rowSum, out int colSum);
+
+                Console.WriteLine($"\nПеревірка: сума підсумків рядків = {rowSum}, стовпців = {colSum} — " +
+                                  (rowSum == colSum ? "збіглися." : "НЕ збіглися, помилка в обході!"));
+                if (skipped > 0) Console.WriteLine($"Поза таблицею (інший рік або невідомий вид): {skipped}.");
+                Console.WriteLine("* — вид вимкнено (старі записи лишаються).");
+
+                Console.Write("\nПеремкнути режим? (так/ні): ");
+                if ((Console.ReadLine() ?? "").Trim().ToLower() != "так") return;
+                mode = mode == 1 ? 2 : 1;
             }
         }
 
