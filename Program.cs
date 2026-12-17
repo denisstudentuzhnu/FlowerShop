@@ -56,6 +56,7 @@ namespace FlowerShop
                     case "8": SearchByPrice(); Pause(); break;
                     case "9": EditItem(); Pause(); break;
                     case "10": DeleteItem(); Pause(); break;
+                    case "11": ShowSummary(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -80,6 +81,7 @@ namespace FlowerShop
             Console.WriteLine("8 — пошук за діапазоном ціни");
             Console.WriteLine("9 — змінити позицію");
             Console.WriteLine("10 — видалити позицію");
+            Console.WriteLine("11 — підсумки");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -549,6 +551,59 @@ namespace FlowerShop
                 if (text == "ні") return false;
                 Console.WriteLine("Помилка: введіть «так» або «ні».");
             }
+        }
+
+        // ---------- Лабораторна 11: підсумки ----------
+
+        // Усі підсумки за ОДИН прохід. Нічого не виводить; результати — через out.
+        // Для порожнього сховища (n == 0) віддає нулі й не торкається priceArray[0].
+        static void CalcSummary(double[] priceArray, int[] idArray, DateTime[] dates, int n, DateTime today,
+                                out int total, out int stale,
+                                out double maxPrice, out int maxId,
+                                out double minPrice, out int minId,
+                                out double avgPrice)
+        {
+            total = n;
+            stale = 0;
+            maxPrice = 0; maxId = 0;
+            minPrice = 0; minId = 0;
+            avgPrice = 0;
+            if (n == 0) return;
+
+            double sum = 0;
+            maxPrice = priceArray[0]; maxId = idArray[0];   // старт з першого елемента, а не з нуля
+            minPrice = priceArray[0]; minId = idArray[0];
+
+            for (int i = 0; i < n; i++)
+            {
+                sum += priceArray[i];
+                if (priceArray[i] > maxPrice) { maxPrice = priceArray[i]; maxId = idArray[i]; }
+                if (priceArray[i] < minPrice) { minPrice = priceArray[i]; minId = idArray[i]; }
+                if (IsStale((today - dates[i]).TotalDays)) stale++;
+            }
+            avgPrice = sum / n;   // n > 0 гарантовано перевіркою вище
+        }
+
+        // Пункт 11: виводить підсумки, отримані від CalcSummary
+        static void ShowSummary()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє, підсумків немає.");
+                return;
+            }
+
+            CalcSummary(prices, ids, deliveryDates, count, DateTime.Today,
+                        out int total, out int stale,
+                        out double maxPrice, out int maxId,
+                        out double minPrice, out int minId,
+                        out double avgPrice);
+
+            Console.WriteLine($"Кількість записів:            {total}");
+            Console.WriteLine($"Залежалих (понад {StaleDays} днів): {stale}");
+            Console.WriteLine($"Найбільша ціна:               {maxPrice:F2} грн (позиція №{maxId})");
+            Console.WriteLine($"Найменша ціна:                {minPrice:F2} грн (позиція №{minId})");
+            Console.WriteLine($"Середня ціна:                 {avgPrice:F2} грн");
         }
 
         // ---------- Введення з перевіркою ----------
