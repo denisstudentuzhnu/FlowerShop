@@ -72,6 +72,7 @@ namespace FlowerShop
                     case "13": AddCategory(); Pause(); break;
                     case "14": ToggleCategory(); Pause(); break;
                     case "15": ShowPivot(); Pause(); break;
+                    case "16": CharExperiment(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -101,6 +102,7 @@ namespace FlowerShop
             Console.WriteLine("13 — додати вид у довідник");
             Console.WriteLine("14 — вимкнути / увімкнути вид");
             Console.WriteLine("15 — зведена таблиця (види × місяці)");
+            Console.WriteLine("16 — дослід із кодами символів");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -923,6 +925,78 @@ namespace FlowerShop
                 Console.Write("\nПеремкнути режим? (так/ні): ");
                 if ((Console.ReadLine() ?? "").Trim().ToLower() != "так") return;
                 mode = mode == 1 ? 2 : 1;
+            }
+        }
+
+        // ---------- Лабораторна 14: коди символів і пароль ----------
+
+        // Дослід: для кожного символу — код Unicode і кількість байтів у UTF-8.
+        // Емодзі в C# — це два char (сурогатна пара), тому беремо їх разом як один символ.
+        static void ShowCharCodes(string text)
+        {
+            Console.WriteLine($"{"Символ",-8}{"Код",10}{"Байтів UTF-8",16}");
+            Console.WriteLine(new string('-', 34));
+            int symbols = 0;
+            int i = 0;
+            while (i < text.Length)
+            {
+                int size = char.IsSurrogatePair(text, i) ? 2 : 1;
+                string symbol = text.Substring(i, size);
+                int code = size == 2 ? char.ConvertToUtf32(text[i], text[i + 1]) : (int)text[i];
+                string shown = symbol == " " ? "пробіл" : symbol;
+                Console.WriteLine($"{shown,-8}{code,10}{Encoding.UTF8.GetByteCount(symbol),16}");
+                symbols++;
+                i += size;
+            }
+            Console.WriteLine(new string('-', 34));
+            Console.WriteLine($"Символів: {symbols}; Length (char): {text.Length}; байтів у UTF-8: {Encoding.UTF8.GetByteCount(text)}");
+        }
+
+        // Пункт 16: вводить рядок і показує таблицю кодів
+        static void CharExperiment()
+        {
+            string text = ReadText("Рядок для досліду (до 40 символів): ", 40);
+            Console.WriteLine();
+            ShowCharCodes(text);
+        }
+
+        // Відбиток пароля: число, порахване з кодів символів. Множення на 31
+        // робить результат залежним від порядку символів («абв» ≠ «вба»).
+        // Навчальний варіант, не криптографічний захист.
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];   // переповнення int тут нормальне
+            }
+            return hash;
+        }
+
+        // Введення пароля без показу: замість символів — зірочки
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);   // true — не показувати клавішу
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");   // крок назад, пробіл поверх зірочки, крок назад
+                    }
+                    continue;
+                }
+                password += key.KeyChar;
+                Console.Write("*");
             }
         }
 
