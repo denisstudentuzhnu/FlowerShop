@@ -52,6 +52,8 @@ namespace FlowerShop
                     case "4": PrintItems(); Pause(); break;
                     case "5": AddItem(); Pause(); break;
                     case "6": FillSample(); Pause(); break;
+                    case "7": SearchByName(); Pause(); break;
+                    case "8": SearchByPrice(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -72,6 +74,8 @@ namespace FlowerShop
             Console.WriteLine("4 — показати всі позиції");
             Console.WriteLine("5 — додати позицію");
             Console.WriteLine("6 — заповнити тестовими даними");
+            Console.WriteLine("7 — пошук за частиною назви");
+            Console.WriteLine("8 — пошук за діапазоном ціни");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -264,13 +268,11 @@ namespace FlowerShop
                 return;
             }
 
-            Console.WriteLine($"{"№",4}{"Назва",-22}{"Вид",5}{"Висота",-12}{"Ціна, грн",10}{"К-сть",7}{"Дата завозу",13}{"Полив",8}");
-            Console.WriteLine(new string('-', 81));
+            PrintHeader();
 
             for (int i = 0; i < count; i++)
             {
-                string water = needsWater[i] ? "так" : "ні";
-                Console.WriteLine($"{ids[i],4}{names[i],-22}{kindIds[i],5}{heights[i],-12}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
+                PrintRow(i);
             }
 
             Console.WriteLine($"\nЗаписів: {count}.");
@@ -310,6 +312,89 @@ namespace FlowerShop
             AddRecord("Півонії рожеві", 7, "40-50 см", 99.0, 35, today.AddDays(-8), false);
             Console.WriteLine($"Додано 6 тестових позицій. Усього: {count}.");
         }
+        // ---------- Лабораторна 11: пошук ----------
+
+        // Лінійний пошук: індекс запису з таким кодом або -1, якщо його немає
+        static int FindIndexById(int[] idArray, int itemCount, int id)
+        {
+            for (int i = 0; i < itemCount; i++)
+            {
+                if (idArray[i] == id) return i;   // знайшли — виходимо одразу
+            }
+            return -1;
+        }
+
+        // Шапка таблиці позицій
+        static void PrintHeader()
+        {
+            Console.WriteLine($"{"№",4}{"Назва",-22}{"Вид",5}{"Висота",-12}{"Ціна, грн",10}{"К-сть",7}{"Дата завозу",13}{"Полив",8}");
+            Console.WriteLine(new string('-', 81));
+        }
+
+        // Один рядок таблиці: запис з індексом i
+        static void PrintRow(int i)
+        {
+            string water = needsWater[i] ? "так" : "ні";
+            Console.WriteLine($"{ids[i],4}{names[i],-22}{kindIds[i],5}{heights[i],-12}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
+        }
+
+        // Пункт 7: пошук за частиною назви (виводить усі збіги й їх кількість)
+        static void SearchByName()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            string query = ReadText("Частина назви: ", 22);
+            int found = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (names[i].Contains(query))
+                {
+                    if (found == 0) PrintHeader();   // шапка лише коли є що показувати
+                    PrintRow(i);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
+            else
+                Console.WriteLine($"\nЗнайдено: {found}.");
+        }
+
+        // Пункт 8: пошук за діапазоном ціни; верхня межа не може бути меншою за нижню
+        static void SearchByPrice()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            double from = ReadDouble($"Ціна від, грн (0-{MaxPrice}): ", 0, MaxPrice);
+            double to = ReadDouble($"Ціна до, грн ({from}-{MaxPrice}): ", from, MaxPrice);
+            int found = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (prices[i] >= from && prices[i] <= to)
+                {
+                    if (found == 0) PrintHeader();
+                    PrintRow(i);
+                    found++;
+                }
+            }
+
+            if (found == 0)
+                Console.WriteLine($"У діапазоні {from}-{to} грн позицій немає.");
+            else
+                Console.WriteLine($"\nЗнайдено: {found}.");
+        }
+
         // ---------- Введення з перевіркою ----------
 
         // Читає дробове число з межами [min, max]; питає знову, доки не отримає прийнятне.
