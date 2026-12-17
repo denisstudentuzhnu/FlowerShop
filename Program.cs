@@ -54,6 +54,8 @@ namespace FlowerShop
                     case "6": FillSample(); Pause(); break;
                     case "7": SearchByName(); Pause(); break;
                     case "8": SearchByPrice(); Pause(); break;
+                    case "9": EditItem(); Pause(); break;
+                    case "10": DeleteItem(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -76,6 +78,8 @@ namespace FlowerShop
             Console.WriteLine("6 — заповнити тестовими даними");
             Console.WriteLine("7 — пошук за частиною назви");
             Console.WriteLine("8 — пошук за діапазоном ціни");
+            Console.WriteLine("9 — змінити позицію");
+            Console.WriteLine("10 — видалити позицію");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -393,6 +397,158 @@ namespace FlowerShop
                 Console.WriteLine($"У діапазоні {from}-{to} грн позицій немає.");
             else
                 Console.WriteLine($"\nЗнайдено: {found}.");
+        }
+
+        // ---------- Лабораторна 11: зміна й видалення ----------
+
+        // Пункт 9: зміна запису за кодом; порожній Enter лишає поле як було, код не змінюється
+        static void EditItem()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер позиції: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Позиції №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine("Порожній Enter лишає поле без змін.");
+            names[index] = EditText($"Назва [{names[index]}]: ", names[index], 22);
+            kindIds[index] = EditInt($"Код виду [{kindIds[index]}] (1-{KindCount}): ", kindIds[index], 1, KindCount);
+            heights[index] = EditText($"Висота [{heights[index]}]: ", heights[index], 12);
+            prices[index] = EditDouble($"Ціна [{prices[index]:F2}] (0,01-{MaxPrice}): ", prices[index], 0.01, MaxPrice);
+            quantities[index] = EditInt($"Кількість [{quantities[index]}] (1-{MaxQuantity}): ", quantities[index], 1, MaxQuantity);
+            deliveryDates[index] = EditDate($"Дата завозу [{deliveryDates[index]:dd.MM.yyyy}]: ", deliveryDates[index]);
+            needsWater[index] = EditBool($"Потребує поливу [{(needsWater[index] ? "так" : "ні")}] (так/ні): ", needsWater[index]);
+
+            Console.WriteLine($"Позицію №{id} змінено.");
+        }
+
+        // Пункт 10: видалення за кодом зі зсувом усіх масивів уліво
+        static void DeleteItem()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер позиції: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Позиції №{id} немає.");
+                return;
+            }
+
+            Console.Write($"Видалити позицію №{id} ({names[index]})? (так/ні): ");
+            if ((Console.ReadLine() ?? "").Trim().ToLower() != "так")
+            {
+                Console.WriteLine("Скасовано.");
+                return;
+            }
+
+            // до count - 1: на останньому витку береться i + 1
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                names[i] = names[i + 1];
+                kindIds[i] = kindIds[i + 1];
+                heights[i] = heights[i + 1];
+                prices[i] = prices[i + 1];
+                quantities[i] = quantities[i + 1];
+                deliveryDates[i] = deliveryDates[i + 1];
+                needsWater[i] = needsWater[i + 1];
+            }
+            count--;   // остання комірка тепер поза count; наступне додавання її перезапише
+
+            Console.WriteLine($"Позицію №{id} видалено. Лишилося записів: {count}.");
+        }
+
+        // ---------- Редагування: порожній ввід = лишити поточне значення ----------
+
+        static string EditText(string prompt, string current, int maxLen)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+
+                if (text.Length == 0) return current;
+                if (text.Length <= maxLen) return text;
+                Console.WriteLine($"Помилка: не більше {maxLen} символів.");
+            }
+        }
+
+        static int EditInt(string prompt, int current, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+
+                if (text.Length == 0) return current;
+                if (!int.TryParse(text, out int value))
+                    Console.WriteLine("Помилка: потрібне ціле число.");
+                else if (value < min || value > max)
+                    Console.WriteLine($"Помилка: число має бути від {min} до {max}.");
+                else
+                    return value;
+            }
+        }
+
+        static double EditDouble(string prompt, double current, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+
+                if (text.Length == 0) return current;
+                if (!double.TryParse(text.Replace(',', '.'), NumberStyles.Float,
+                                     CultureInfo.InvariantCulture, out double value))
+                    Console.WriteLine("Помилка: потрібне число (наприклад, 2,5).");
+                else if (value < min || value > max)
+                    Console.WriteLine($"Помилка: число має бути від {min} до {max}.");
+                else
+                    return value;
+            }
+        }
+
+        static DateTime EditDate(string prompt, DateTime current)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim();
+
+                if (text.Length == 0) return current;
+                if (DateTime.TryParseExact(text, "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                                           DateTimeStyles.None, out DateTime value) &&
+                    value <= DateTime.Today)
+                    return value;
+                Console.WriteLine("Помилка: дата у форматі дд.мм.рррр, не пізніше за сьогоднішню.");
+            }
+        }
+
+        static bool EditBool(string prompt, bool current)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim().ToLower();
+
+                if (text.Length == 0) return current;
+                if (text == "так") return true;
+                if (text == "ні") return false;
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
+            }
         }
 
         // ---------- Введення з перевіркою ----------
