@@ -11,7 +11,6 @@ namespace FlowerShop
         const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
         const double MaxDays = 25.0;      // за 25 днів знижка сягає 100 %, далі ціна була б від'ємною
         const int Capacity = 100;         // місткість сховища (однакова для всіх масивів)
-        const int KindCount = 8;          // кількість видів (поки що вводиться кодом)
         const int CatCapacity = 20;       // місткість довідника видів
         const int MaxQuantity = 10000;    // верхня межа кількості, шт
         const double MaxPrice = 10000.0;  // верхня межа ціни одного запису, грн
@@ -68,6 +67,7 @@ namespace FlowerShop
                     case "11": ShowSummary(); Pause(); break;
                     case "12": PrintCategories(); Pause(); break;
                     case "13": AddCategory(); Pause(); break;
+                    case "14": ToggleCategory(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -95,6 +95,7 @@ namespace FlowerShop
             Console.WriteLine("11 — підсумки");
             Console.WriteLine("12 — довідник видів");
             Console.WriteLine("13 — додати вид у довідник");
+            Console.WriteLine("14 — вимкнути / увімкнути вид");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -266,8 +267,14 @@ namespace FlowerShop
                 return;
             }
 
+            if (CountActiveCategories() == 0)
+            {
+                Console.WriteLine("Немає активних видів. Спершу додайте вид (пункт 13).");
+                return;
+            }
+
             string name = ReadText("Назва рослини (до 22 символів): ", 22);
-            int kindId = ReadInt($"Код виду (1-{KindCount}): ", 1, KindCount);
+            int kindId = PickCategory(-1);
             string height = ReadText("Висота (наприклад, 40-50 см): ", 12);
             double price = ReadDouble($"Ціна, грн (0,01-{MaxPrice}): ", 0.01, MaxPrice);
             int quantity = ReadInt($"Кількість, шт (1-{MaxQuantity}): ", 1, MaxQuantity);
@@ -323,12 +330,13 @@ namespace FlowerShop
             }
 
             DateTime today = DateTime.Today;
-            AddRecord("Троянди червоні", 1, "50-60 см", 85.5, 40, today.AddDays(-2), false);
-            AddRecord("Тюльпани жовті", 2, "30-40 см", 32.0, 120, today.AddDays(-9), false);
-            AddRecord("Орхідея фаленопсис", 4, "40-50 см", 450.0, 8, today.AddDays(-5), true);
-            AddRecord("Хризантема біла", 3, "60-70 см", 64.9, 60, today.AddDays(-12), false);
-            AddRecord("Фікус Бенджаміна", 8, "100-120 см", 380.0, 5, today.AddDays(-1), true);
-            AddRecord("Півонії рожеві", 7, "40-50 см", 99.0, 35, today.AddDays(-8), false);
+            if (!EnsureDefaultCategories()) return;
+            AddRecord("Троянди червоні", KindId("Троянди"), "50-60 см", 85.5, 40, today.AddDays(-2), false);
+            AddRecord("Тюльпани жовті", KindId("Тюльпани"), "30-40 см", 32.0, 120, today.AddDays(-9), false);
+            AddRecord("Орхідея фаленопсис", KindId("Орхідеї"), "40-50 см", 450.0, 8, today.AddDays(-5), true);
+            AddRecord("Хризантема біла", KindId("Хризантеми"), "60-70 см", 64.9, 60, today.AddDays(-12), false);
+            AddRecord("Фікус Бенджаміна", KindId("Фікуси"), "100-120 см", 380.0, 5, today.AddDays(-1), true);
+            AddRecord("Півонії рожеві", KindId("Півонії"), "40-50 см", 99.0, 35, today.AddDays(-8), false);
             Console.WriteLine($"Додано 6 тестових позицій. Усього: {count}.");
         }
         // ---------- Лабораторна 11: пошук ----------
@@ -346,15 +354,15 @@ namespace FlowerShop
         // Шапка таблиці позицій
         static void PrintHeader()
         {
-            Console.WriteLine($"{"№",4}{"Назва",-22}{"Вид",5}{"Висота",-12}{"Ціна, грн",10}{"К-сть",7}{"Дата завозу",13}{"Полив",8}");
-            Console.WriteLine(new string('-', 81));
+            Console.WriteLine($"{"№",4}{"Назва",-23}{"Вид",-13}{"Висота",-12}{"Ціна, грн",10}{"К-сть",7}{"Дата завозу",13}{"Полив",8}");
+            Console.WriteLine(new string('-', 90));
         }
 
         // Один рядок таблиці: запис з індексом i
         static void PrintRow(int i)
         {
             string water = needsWater[i] ? "так" : "ні";
-            Console.WriteLine($"{ids[i],4}{names[i],-22}{kindIds[i],5}{heights[i],-12}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
+            Console.WriteLine($"{ids[i],4}{names[i],-23}{CategoryName(kindIds[i]),-13}{heights[i],-12}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
         }
 
         // Пункт 7: пошук за частиною назви (виводить усі збіги й їх кількість)
@@ -435,7 +443,7 @@ namespace FlowerShop
 
             Console.WriteLine("Порожній Enter лишає поле без змін.");
             names[index] = EditText($"Назва [{names[index]}]: ", names[index], 22);
-            kindIds[index] = EditInt($"Код виду [{kindIds[index]}] (1-{KindCount}): ", kindIds[index], 1, KindCount);
+            kindIds[index] = PickCategory(kindIds[index]);
             heights[index] = EditText($"Висота [{heights[index]}]: ", heights[index], 12);
             prices[index] = EditDouble($"Ціна [{prices[index]:F2}] (0,01-{MaxPrice}): ", prices[index], 0.01, MaxPrice);
             quantities[index] = EditInt($"Кількість [{quantities[index]}] (1-{MaxQuantity}): ", quantities[index], 1, MaxQuantity);
@@ -672,6 +680,30 @@ namespace FlowerShop
             return -1;
         }
 
+        // Для тестових даних: гарантує наявність 8 видів (код за назвою не плутається)
+        static bool EnsureDefaultCategories()
+        {
+            string[] defaults = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
+                                  "Лілії", "Гербери", "Півонії", "Фікуси" };
+            for (int d = 0; d < defaults.Length; d++)
+            {
+                if (FindCategoryByName(defaults[d]) != -1) continue;
+                if (catCount == CatCapacity)
+                {
+                    Console.WriteLine("Довідник заповнений, тестові дані не додано.");
+                    return false;
+                }
+                AddCategoryRecord(defaults[d]);
+            }
+            return true;
+        }
+
+        // Код виду за назвою (для тестових даних; вид гарантовано існує)
+        static int KindId(string name)
+        {
+            return catIds[FindCategoryByName(name)];
+        }
+
         // Пункт 12: перегляд довідника з позначкою активності
         static void PrintCategories()
         {
@@ -704,6 +736,57 @@ namespace FlowerShop
             }
             AddCategoryRecord(name);
             Console.WriteLine($"Додано вид №{catIds[catCount - 1]}: {name}.");
+        }
+
+        // Пункт 14: вимкнення/увімкнення замість видалення — старі записи не втрачають назву
+        static void ToggleCategory()
+        {
+            if (catCount == 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+            PrintCategories();
+            int id = ReadInt("Код виду: ", 1, int.MaxValue);
+            int index = CategoryIndex(id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Виду №{id} немає.");
+                return;
+            }
+            catActive[index] = !catActive[index];
+            Console.WriteLine($"Вид «{catNames[index]}» тепер {(catActive[index] ? "активний" : "вимкнений")}.");
+        }
+
+        // Показує активні види й питає код, доки той не буде активним.
+        // current >= 0 (редагування): порожній Enter лишає поточний код.
+        static int PickCategory(int current)
+        {
+            Console.WriteLine("Доступні види:");
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i]) Console.WriteLine($"  {catIds[i]} — {catNames[i]}");
+            }
+            while (true)
+            {
+                string hint = current >= 0 ? $" [{current}]" : "";
+                Console.Write($"Код виду{hint}: ");
+                string text = (Console.ReadLine() ?? "").Trim();
+
+                if (text.Length == 0 && current >= 0) return current;
+                if (!int.TryParse(text, out int id))
+                {
+                    Console.WriteLine("Помилка: потрібне ціле число.");
+                    continue;
+                }
+                int index = CategoryIndex(id);
+                if (index == -1)
+                    Console.WriteLine("Помилка: такого виду немає в довіднику.");
+                else if (!catActive[index] && id != current)
+                    Console.WriteLine("Помилка: цей вид вимкнено.");
+                else
+                    return id;
+            }
         }
 
         // ---------- Введення з перевіркою ----------
