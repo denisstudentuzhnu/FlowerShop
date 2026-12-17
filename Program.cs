@@ -15,6 +15,9 @@ namespace FlowerShop
         const int CatCapacity = 20;       // місткість довідника видів
         const int MaxQuantity = 10000;    // верхня межа кількості, шт
         const double MaxPrice = 10000.0;  // верхня межа ціни одного запису, грн
+        const int UserCapacity = 20;      // місткість масивів користувачів
+        const string RoleUser = "користувач";
+        const string RoleAdmin = "адміністратор";
 
 
         // ---------- Сховище: паралельні масиви (один запис = один індекс) ----------
@@ -36,12 +39,24 @@ namespace FlowerShop
         static int catCount = 0;
         static int nextCatId = 1;
 
+        // ---------- Користувачі: паралельні масиви ----------
+        static int[] userIds = new int[UserCapacity];            // код користувача
+        static string[] logins = new string[UserCapacity];       // логін (унікальний без урахування регістру)
+        static int[] hashes = new int[UserCapacity];             // відбиток пароля; сам пароль не зберігається
+        static string[] fullNames = new string[UserCapacity];    // прізвище та ім'я
+        static string[] roles = new string[UserCapacity];        // роль: користувач / адміністратор
+        static bool[] userActive = new bool[UserCapacity];       // чи може входити
+        static int userCount = 0;
+        static int nextUserId = 1;
+        static int currentUser = -1;                             // індекс того, хто увійшов; -1 — ніхто
+
         static readonly string[] MonthNames = { "Січ", "Лют", "Бер", "Кві", "Тра", "Чер",
                                                 "Лип", "Сер", "Вер", "Жов", "Лис", "Гру" };
 
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            EnsureAdmin();
 
             string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
                                "Лілії", "Гербери", "Півонії", "Фікуси" };
@@ -1000,6 +1015,65 @@ namespace FlowerShop
             }
         }
 
+        // ---------- Лабораторна 14: користувачі ----------
+
+        // Єдине місце запису в масиви користувачів
+        static void AddUserRecord(string login, int hash, string fullName, string role)
+        {
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            hashes[userCount] = hash;
+            fullNames[userCount] = fullName;
+            roles[userCount] = role;
+            userActive[userCount] = true;
+            userCount++;   // лише після всіх присвоєнь
+            nextUserId++;
+        }
+
+        // При порожньому сховищі програма сама створює першого адміністратора,
+        // інакше в порожній програмі було б неможливо увійти
+        static void EnsureAdmin()
+        {
+            if (userCount > 0) return;
+            AddUserRecord("admin", PasswordHash("admin123"), "Адміністратор", RoleAdmin);
+            Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin123 (змініть пароль).");
+        }
+
+        // Реєстрація: логін унікальний без урахування регістру, пароль від 4 символів,
+        // роль завжди «користувач» (її не питають, щоб ніхто не зробив себе адміністратором)
+        static bool Register()
+        {
+            if (userCount == UserCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+            string login = ReadText("Логін (3-20 символів): ", 3, 20);
+            if (login.Contains(' '))
+            {
+                Console.WriteLine("Логін не може містити пробіли.");
+                return false;
+            }
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower())
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+            string password = ReadPassword("Пароль (від 4 символів): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+            string fullName = ReadName("Прізвище та ім'я: ", 40);
+            AddUserRecord(login, PasswordHash(password), fullName, RoleUser);
+            Console.WriteLine($"Користувача {login} створено.");
+            return true;
+        }
+
         // ---------- Введення з перевіркою ----------
 
         // Читає дробове число з межами [min, max]; питає знову, доки не отримає прийнятне.
@@ -1064,6 +1138,21 @@ namespace FlowerShop
                 result = result.Replace("  ", " ");
             }
             return result;
+        }
+
+        // Те саме з нижньою межею довжини
+        static string ReadText(string prompt, int minLen, int maxLen)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Normalize(Console.ReadLine());
+
+                if (text.Length < minLen || text.Length > maxLen)
+                    Console.WriteLine($"Помилка: від {minLen} до {maxLen} символів.");
+                else
+                    return text;
+            }
         }
 
         // Рядок: не порожній після нормалізації, не довший за maxLen
