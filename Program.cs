@@ -158,6 +158,7 @@ namespace FlowerShop
                     case "16": CharExperiment(); Pause(); break;
                     case "17": ChangePassword(); Pause(); break;
                     case "18": if (RequireAdmin()) SaveAll(); Pause(); break;
+                    case "20": if (RequireAdmin()) CsvMenu(); Pause(); break;
                     case "19":
                         if (!LoadFromMenu()) running = false;   // обліковий запис зник після завантаження
                         Pause();
@@ -196,6 +197,7 @@ namespace FlowerShop
             Console.WriteLine("17 — змінити пароль");
             if (admin) Console.WriteLine("18 — зберегти дані у файли");
             if (admin) Console.WriteLine("19 — завантажити дані з файлів");
+            if (admin) Console.WriteLine("20 — експорт / імпорт CSV");
             Console.WriteLine("0 — вийти з облікового запису");
             Console.Write("Ваш вибір: ");
         }
@@ -1453,6 +1455,79 @@ namespace FlowerShop
             }
             Console.WriteLine($"Записи: завантажено {count}, пропущено битих рядків: {skipped}.");
         }
+
+        // ---------- Лабораторна 16: обмін даними у форматі CSV ----------
+
+        const string CsvSeparator = ";";   // українські Excel і LibreOffice чекають «;», бо кома в них десяткова
+        const string CsvFile = "records.csv";
+        const int CsvFields = 8;           // стільки полів має рядок запису
+        const int MaxCsvParts = 16;        // розмір буфера для розбору рядка
+
+        // Значення з роздільником, лапками чи переносом беремо в лапки.
+        // Порядок: спершу подвоюємо внутрішні лапки, потім огортаємо.
+        static string Escape(string value)
+        {
+            if (value == null) return "";
+            bool needQuotes = value.Contains(CsvSeparator)
+                || value.Contains("\"")
+                || value.Contains("\n")
+                || value.Contains("\r");
+            if (!needQuotes) return value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static string AskFileName()
+        {
+            Console.Write($"Ім'я файлу (Enter — {CsvFile}): ");
+            string text = (Console.ReadLine() ?? "").Trim();
+            return text.Length == 0 ? CsvFile : text;
+        }
+
+        // Пункт 20
+        static void CsvMenu()
+        {
+            Console.WriteLine("1 — експорт записів у CSV");
+            Console.WriteLine("0 — назад");
+            string choice = Console.ReadLine();
+            if (choice == "1") ExportCsv();
+        }
+
+        static void ExportCsv()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Немає записів для вивантаження.");
+                return;
+            }
+            string path = PathTo(AskFileName());
+            string[] lines = new string[count + 1];   // +1 — рядок під заголовок
+            lines[0] = string.Join(CsvSeparator, "Код", "Назва", "Код виду", "Висота",
+                                   "Ціна", "Кількість", "Дата завозу", "Потребує поливу");
+            for (int i = 0; i < count; i++)
+            {
+                lines[i + 1] = string.Join(CsvSeparator,
+                    ids[i].ToString(),
+                    Escape(names[i]),
+                    kindIds[i].ToString(),
+                    Escape(heights[i]),
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    quantities[i].ToString(),
+                    deliveryDates[i].ToString("dd.MM.yyyy"),
+                    needsWater[i] ? "1" : "0");
+            }
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося записати: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel.");
+            }
+        }
+
 
         // Порядок важливий: довідник → користувачі → записи
         static void LoadAll()
