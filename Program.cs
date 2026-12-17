@@ -92,7 +92,7 @@ namespace FlowerShop
             Console.WriteLine("4 — показати всі позиції");
             Console.WriteLine("5 — додати позицію");
             Console.WriteLine("6 — заповнити тестовими даними");
-            Console.WriteLine("7 — пошук за частиною назви");
+            Console.WriteLine("7 — пошук за частиною тексту (усі поля)");
             Console.WriteLine("8 — пошук за діапазоном ціни");
             Console.WriteLine("9 — змінити позицію");
             Console.WriteLine("10 — видалити позицію");
@@ -378,7 +378,15 @@ namespace FlowerShop
             Console.WriteLine($"{ids[i],4}{Fit(names[i], 22)} {Fit(CategoryName(kindIds[i]), 12)} {Fit(heights[i], 12)}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
         }
 
-        // Пункт 7: пошук за частиною назви (виводить усі збіги й їх кількість)
+        // Лабораторна 13: збіг без урахування регістру; fromStart — лише з початку значення
+        static bool TextMatches(string value, string query, bool fromStart)
+        {
+            if (fromStart) return value.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            return value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // Пункт 7: один запит шукається в усіх текстових полях (назва, вид, висота);
+        // запит нормалізується так само, як збережені значення; поруч із записом — поле збігу
         static void SearchByName()
         {
             if (count == 0)
@@ -387,15 +395,31 @@ namespace FlowerShop
                 return;
             }
 
-            string query = ReadText("Частина назви: ", 22);
+            Console.Write("Частина тексту (назва, вид, висота): ");
+            string query = Normalize(Console.ReadLine());
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Нічого шукати.");
+                return;
+            }
+            int mode = ReadInt("Режим: 1 — будь-де у значенні, 2 — з початку значення: ", 1, 2);
+            bool fromStart = mode == 2;
             int found = 0;
 
             for (int i = 0; i < count; i++)
             {
-                if (names[i].Contains(query))
+                string fields = "";
+                if (TextMatches(names[i], query, fromStart)) fields = "назва";
+                if (TextMatches(CategoryName(kindIds[i]), query, fromStart))
+                    fields += (fields.Length > 0 ? ", " : "") + "вид";
+                if (TextMatches(heights[i], query, fromStart))
+                    fields += (fields.Length > 0 ? ", " : "") + "висота";
+
+                if (fields.Length > 0)
                 {
                     if (found == 0) PrintHeader();   // шапка лише коли є що показувати
                     PrintRow(i);
+                    Console.WriteLine($"{"",4}  збіг у полі: {fields}");
                     found++;
                 }
             }
