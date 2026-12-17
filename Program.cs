@@ -149,6 +149,7 @@ namespace FlowerShop
                     case "14": ToggleCategory(); Pause(); break;
                     case "15": ShowPivot(); Pause(); break;
                     case "16": CharExperiment(); Pause(); break;
+                    case "17": ChangePassword(); Pause(); break;
                     case "0": running = false; Console.WriteLine("Ви вийшли з облікового запису."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -180,6 +181,7 @@ namespace FlowerShop
             if (admin) Console.WriteLine("14 — вимкнути / увімкнути вид");
             Console.WriteLine("15 — зведена таблиця (види × місяці)");
             Console.WriteLine("16 — дослід із кодами символів");
+            Console.WriteLine("17 — змінити пароль");
             Console.WriteLine("0 — вийти з облікового запису");
             Console.Write("Ваш вибір: ");
         }
@@ -345,6 +347,8 @@ namespace FlowerShop
         // Пункт 5: збирає всі поля у локальні змінні й лише потім пише в масиви
         static void AddItem()
         {
+            if (!RequireAdmin()) return;   // захист у самому методі, а не лише в меню
+
             if (count == Capacity)
             {
                 Console.WriteLine("Сховище заповнене.");
@@ -407,6 +411,8 @@ namespace FlowerShop
         // Пункт 6: готові записи без запитань; дати рахуються від сьогодні
         static void FillSample()
         {
+            if (!RequireAdmin()) return;   // захист у самому методі, а не лише в меню
+
             if (count + 6 > Capacity)
             {
                 Console.WriteLine("Недостатньо місця для тестових даних.");
@@ -543,6 +549,8 @@ namespace FlowerShop
         // Пункт 9: зміна запису за кодом; порожній Enter лишає поле як було, код не змінюється
         static void EditItem()
         {
+            if (!RequireAdmin()) return;   // захист у самому методі, а не лише в меню
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -572,6 +580,8 @@ namespace FlowerShop
         // Пункт 10: видалення за кодом зі зсувом усіх масивів уліво
         static void DeleteItem()
         {
+            if (!RequireAdmin()) return;   // захист у самому методі, а не лише в меню
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -839,6 +849,8 @@ namespace FlowerShop
         // Пункт 13: додавання виду з перевіркою унікальності назви
         static void AddCategory()
         {
+            if (!RequireAdmin()) return;   // захист у самому методі, а не лише в меню
+
             if (catCount == CatCapacity)
             {
                 Console.WriteLine("Довідник заповнений.");
@@ -857,6 +869,8 @@ namespace FlowerShop
         // Пункт 14: вимкнення/увімкнення замість видалення — старі записи не втрачають назву
         static void ToggleCategory()
         {
+            if (!RequireAdmin()) return;   // захист у самому методі, а не лише в меню
+
             if (catCount == 0)
             {
                 Console.WriteLine("Довідник порожній.");
@@ -1134,6 +1148,52 @@ namespace FlowerShop
             AddUserRecord(login, PasswordHash(password), fullName, RoleUser);
             Console.WriteLine($"Користувача {login} створено.");
             return true;
+        }
+
+        // Перевірка ролі: сховати пункт меню мало, метод відмовляє сам
+        static bool RequireAdmin()
+        {
+            if (currentUser < 0)
+            {
+                Console.WriteLine("Спершу увійдіть.");
+                return false;
+            }
+            if (roles[currentUser] != RoleAdmin)
+            {
+                Console.WriteLine("Доступ заборонено: дія лише для адміністратора.");
+                return false;
+            }
+            return true;
+        }
+
+        // Пункт 17: поточний пароль, потім двічі новий
+        static void ChangePassword()
+        {
+            if (currentUser < 0)
+            {
+                Console.WriteLine("Спершу увійдіть.");
+                return;
+            }
+            string current = ReadPassword("Поточний пароль: ");
+            if (PasswordHash(current) != hashes[currentUser])
+            {
+                Console.WriteLine("Поточний пароль неправильний.");
+                return;
+            }
+            string first = ReadPassword("Новий пароль (від 4 символів): ");
+            if (first.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return;
+            }
+            string second = ReadPassword("Новий пароль ще раз: ");
+            if (first != second)
+            {
+                Console.WriteLine("Паролі не збіглися, пароль не змінено.");
+                return;
+            }
+            hashes[currentUser] = PasswordHash(first);
+            Console.WriteLine("Пароль змінено.");
         }
 
         // ---------- Введення з перевіркою ----------
