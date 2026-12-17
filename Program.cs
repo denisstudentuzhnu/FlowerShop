@@ -102,16 +102,33 @@ namespace FlowerShop
             }
         }
 
-        // Пункт 3: таблиця з двома входами (види × дні тижня), кількість стебел за день
+        // Пункт 3: таблиця з двома входами (види × дні тижня) з підсумками
         static void ShowDeliveryTable()
         {
-            string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї" };
-            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт" };
+            string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
+                               "Лілії", "Гербери", "Півонії", "Фікуси" };
+            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
 
-            int rows = kinds.Length;
-            int cols = days.Length;
+            // Розміри таблиці питаємо в користувача; -1 означає помилку вводу
+            int rows = ReadInRange($"Кількість видів (1-{kinds.Length}): ", kinds.Length);
+            if (rows < 0)
+            {
+                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {kinds.Length}. Таблицю не побудовано.");
+                return;
+            }
+
+            int cols = ReadInRange($"Кількість днів (1-{days.Length}): ", days.Length);
+            if (cols < 0)
+            {
+                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {days.Length}. Таблицю не побудовано.");
+                return;
+            }
+
+            int[] colSums = new int[cols]; // підсумки по стовпцях
+            int grandTotal = 0;            // загальний підсумок
             int lineWidth = 14 + 8 * (cols + 1);
 
+            Console.WriteLine();
             Console.WriteLine("Завіз квітів за тиждень (стебел на день)");
 
             // Шапка друкується до зовнішнього циклу
@@ -133,11 +150,35 @@ namespace FlowerShop
                 {
                     int qty = 20 + (row * 7 + col * 11) % 10 * 5; // 20-65 стебел
                     rowSum += qty;
+                    colSums[col] += qty;
                     Console.Write($"{qty,8}");
                 }
 
+                grandTotal += rowSum;
                 Console.WriteLine($"{rowSum,8}"); // новий рядок — після внутрішнього циклу
             }
+
+            // Рядок підсумків по стовпцях і загальний підсумок
+            Console.WriteLine(new string('-', lineWidth));
+            Console.Write($"{"Разом",-14}");
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write($"{colSums[col],8}");
+            }
+            Console.WriteLine($"{grandTotal,8}");
+        }
+
+        // Читає ціле число від 1 до max; при будь-якій помилці повертає -1
+        static int ReadInRange(string prompt, int max)
+        {
+            Console.Write(prompt);
+            string text = Console.ReadLine();
+
+            if (int.TryParse(text, out int value) && value >= 1 && value <= max)
+            {
+                return value;
+            }
+            return -1;
         }
     }
 }
