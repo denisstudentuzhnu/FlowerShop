@@ -7,8 +7,10 @@ namespace FlowerShop
     {
         static void Main(string[] args)
         {
+            // Щоб кирилиця коректно виводилась у консолі
             Console.OutputEncoding = Encoding.UTF8;
 
+            // Єдиний спосіб вийти з меню — змінна running
             bool running = true;
 
             while (running)
@@ -20,7 +22,7 @@ namespace FlowerShop
                 Console.WriteLine("0 — вихід");
                 Console.Write("Ваш вибір: ");
 
-
+                // Читаємо рядок, а не число: Enter або літера не призведуть до падіння
                 string choice = Console.ReadLine();
                 Console.WriteLine();
 
@@ -31,11 +33,11 @@ namespace FlowerShop
                         Pause();
                         break;
                     case "2":
-                        ShowDiscountTable();
+                        Console.WriteLine("Поки не зроблено.");
                         Pause();
                         break;
                     case "3":
-                        ShowDeliveryTable();
+                        Console.WriteLine("Поки не зроблено.");
                         Pause();
                         break;
                     case "0":
@@ -50,7 +52,7 @@ namespace FlowerShop
             }
         }
 
-
+        // Пауза після дії, щоб результат не зник разом із очищенням екрана
         static void Pause()
         {
             Console.WriteLine("\nНатисніть будь-яку клавішу...");
@@ -58,7 +60,7 @@ namespace FlowerShop
             Console.Clear();
         }
 
-
+        // Пункт 1: довідка про тему, сутності й поля
         static void ShowAbout()
         {
             Console.WriteLine("Тема: облік товару в квітковому магазині.");
@@ -73,108 +75,6 @@ namespace FlowerShop
             Console.WriteLine("  7. Дата завозу        — DateTime");
             Console.WriteLine("  8. Потребує поливу    — bool");
             Console.WriteLine("Підсумкова величина: товар, що залежався понад 7 днів.");
-        }
-
-
-        static void ShowDiscountTable()
-        {
-            const double basePrice = 120.0;   
-            const double dayDiscount = 0.04;  
-
-            double from = 0.0;   
-            double to = 8.0;     
-            double step = 0.5;   
-
-            Console.WriteLine("Ціна рослини залежно від тривалості зберігання");
-            Console.WriteLine($"{"Днів",8}{"Знижка, %",12}{"Ціна, грн",14}{"Примітка",14}");
-            Console.WriteLine(new string('-', 48));
-
-
-            for (double days = from; days <= to + 1e-9; days += step)
-            {
-                double discount = dayDiscount * days * 100;        
-                double price = basePrice * (1 - dayDiscount * days);
-                string note = days > 7 ? "залежався" : "";     
-
-                Console.WriteLine($"{days,8:F1}{discount,12:F1}{price,14:F2}{note,14}");
-            }
-        }
-
-   
-        static void ShowDeliveryTable()
-        {
-            string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
-                               "Лілії", "Гербери", "Півонії", "Фікуси" };
-            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
-
-            int rows = ReadInRange($"Кількість видів (1-{kinds.Length}): ", kinds.Length);
-            if (rows < 0)
-            {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {kinds.Length}. Таблицю не побудовано.");
-                return;
-            }
-
-            int cols = ReadInRange($"Кількість днів (1-{days.Length}): ", days.Length);
-            if (cols < 0)
-            {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {days.Length}. Таблицю не побудовано.");
-                return;
-            }
-
-            int[] colSums = new int[cols]; 
-            int grandTotal = 0;            
-            int lineWidth = 14 + 8 * (cols + 1);
-
-            Console.WriteLine();
-            Console.WriteLine("Завіз квітів за тиждень (стебел на день)");
-
-
-            Console.Write($"{"Вид",-14}");
-            for (int col = 0; col < cols; col++)
-            {
-                Console.Write($"{days[col],8}");
-            }
-            Console.WriteLine($"{"Разом",8}");
-            Console.WriteLine(new string('-', lineWidth));
-
-
-            for (int row = 0; row < rows; row++)
-            {
-                int rowSum = 0; 
-                Console.Write($"{kinds[row],-14}");
-
-                for (int col = 0; col < cols; col++)
-                {
-                    int qty = 20 + (row * 7 + col * 11) % 10 * 5; 
-                    rowSum += qty;
-                    colSums[col] += qty;
-                    Console.Write($"{qty,8}");
-                }
-
-                grandTotal += rowSum;
-                Console.WriteLine($"{rowSum,8}"); 
-            }
-
-            Console.WriteLine(new string('-', lineWidth));
-            Console.Write($"{"Разом",-14}");
-            for (int col = 0; col < cols; col++)
-            {
-                Console.Write($"{colSums[col],8}");
-            }
-            Console.WriteLine($"{grandTotal,8}");
-        }
-
-
-        static int ReadInRange(string prompt, int max)
-        {
-            Console.Write(prompt);
-            string text = Console.ReadLine();
-
-            if (int.TryParse(text, out int value) && value >= 1 && value <= max)
-            {
-                return value;
-            }
-            return -1;
         }
     }
 }
