@@ -10,6 +10,8 @@ namespace FlowerShop
         const double DayDiscount = 0.04;  // знижка за кожен день зберігання (4 %)
         const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
         const double MaxDays = 25.0;      // за 25 днів знижка сягає 100 %, далі ціна була б від'ємною
+        const int Capacity = 100;         // місткість масиву цін
+        const double MaxPrice = 10000.0;  // верхня межа ціни одного запису, грн
 
         static void Main(string[] args)
         {
@@ -19,6 +21,11 @@ namespace FlowerShop
             string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
                                "Лілії", "Гербери", "Півонії", "Фікуси" };
             string[] weekDays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
+            // Єдиний масив цін і лічильник заповнених місць живуть у Main;
+            // методи отримують їх лише параметрами
+            double[] prices = new double[Capacity];
+            int count = 0;
 
             bool running = true;
 
@@ -33,6 +40,14 @@ namespace FlowerShop
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ShowDiscountTable(); Pause(); break;
                     case "3": ShowDeliveryTable(kinds, weekDays); Pause(); break;
+                    case "4":
+                        double newPrice = ReadDouble($"Ціна рослини, грн (0-{MaxPrice}): ", 0, MaxPrice);
+                        AddValue(prices, ref count, newPrice, Capacity);
+                        Console.WriteLine($"Позицій у списку: {count}.");
+                        Pause();
+                        break;
+                    case "5": PrintValues(prices, count); Pause(); break;
+                    case "6": ShowStatistics(prices, count); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -50,6 +65,9 @@ namespace FlowerShop
             Console.WriteLine("1 — довідка про застосунок");
             Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
             Console.WriteLine("3 — завіз квітів за тиждень");
+            Console.WriteLine("4 — додати ціну до списку");
+            Console.WriteLine("5 — показати список цін");
+            Console.WriteLine("6 — показати статистику");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -189,6 +207,96 @@ namespace FlowerShop
                 Console.Write($"{colSums[col],8}");
             }
             Console.WriteLine($"{grandTotal,8}");
+        }
+
+        // ---------- Робота з масивом цін (масив і лічильник — лише параметри) ----------
+
+        // Додає ціну в кінець масиву. Масив іде без ref (він посилальний),
+        // лічильник — з ref, інакше збільшення «забулося» б після виходу з методу
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count == capacity)
+            {
+                Console.WriteLine("Місця більше немає.");
+                return;
+            }
+
+            values[count] = newValue;
+            count++;
+        }
+
+        // Виводить перші count елементів таблицею з номерами
+        static void PrintValues(double[] values, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Список порожній.");
+                return;
+            }
+
+            Console.WriteLine("Список цін");
+            Console.WriteLine($"{"№",4}{"Ціна, грн",14}");
+            Console.WriteLine(new string('-', 18));
+
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"{i + 1,4}{values[i],14:F2}");
+            }
+        }
+
+        // Повертає два результати: суму та середнє (out-параметри)
+        static void Statistics(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+            }
+
+            // count > 0: без перевірки порожній набір дав би NaN
+            average = count > 0 ? sum / count : 0;
+        }
+
+        // Шукає найбільше значення й його номер (з 1). Повертає false для порожнього набору
+        static bool FindMax(double[] values, int count, out double max, out int number)
+        {
+            max = 0;
+            number = 0;
+
+            if (count == 0)
+            {
+                return false;
+            }
+
+            max = values[0];
+            number = 1;
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > max)
+                {
+                    max = values[i];
+                    number = i + 1;
+                }
+            }
+
+            return true;
+        }
+
+        // Збирає результати Statistics і FindMax та виводить їх; сама нічого не читає
+        static void ShowStatistics(double[] values, int count)
+        {
+            if (!FindMax(values, count, out double max, out int number))
+            {
+                Console.WriteLine("Список порожній — статистики немає.");
+                return;
+            }
+
+            Statistics(values, count, out double sum, out double average);
+
+            Console.WriteLine($"Позицій:          {count}");
+            Console.WriteLine($"Сума цін:         {sum:F2} грн");
+            Console.WriteLine($"Середня ціна:     {average:F2} грн");
+            Console.WriteLine($"Найдорожча:       {max:F2} грн (№ {number})");
         }
 
         // ---------- Введення з перевіркою ----------
