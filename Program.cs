@@ -5,19 +5,24 @@ namespace FlowerShop
 {
     internal class Program
     {
+        // Довідники лежать у масивах фіксованої довжини, спільних для методів таблиці завозу
+        static readonly string[] Kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
+                                           "Лілії", "Гербери", "Півонії", "Фікуси" };
+        static readonly string[] WeekDays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+
+        const double BasePrice = 120.0;   // початкова ціна рослини, грн
+        const double DayDiscount = 0.04;  // знижка за кожен день зберігання (4 %)
+        const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
+        const double MaxDays = 25.0;      // за 25 днів знижка сягає 100 %, далі ціна була б від'ємною
+
         static void Main(string[] args)
         {
-            // Щоб кирилиця коректно виводилась у консолі
             Console.OutputEncoding = Encoding.UTF8;
-
-            // Єдиний спосіб вийти з меню — змінна running
             bool running = true;
 
             while (running)
             {
                 ShowMenu();
-
-                // Читаємо рядок, а не число: Enter або літера не призведуть до падіння
                 string choice = Console.ReadLine();
                 Console.WriteLine();
 
@@ -35,7 +40,8 @@ namespace FlowerShop
             }
         }
 
-        // Показує головне меню й підказку для вибору
+        // ---------- Меню та службові методи ----------
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Квітковий магазин ===");
@@ -71,16 +77,43 @@ namespace FlowerShop
             Console.WriteLine("Підсумкова величина: товар, що залежався понад 7 днів.");
         }
 
-        // Пункт 2: табулювання ціни залежно від кількості днів, які товар пролежав
+        // ---------- Обчислення (нічого не виводять і не читають) ----------
+
+        // Ціна рослини після заданої кількості днів зберігання
+        static double CalculatePrice(double basePrice, double dayDiscount, double days)
+        {
+            return basePrice * (1 - dayDiscount * days);
+        }
+
+        // Знижка у відсотках після заданої кількості днів зберігання
+        static double CalculateDiscountPercent(double dayDiscount, double days)
+        {
+            return dayDiscount * days * 100;
+        }
+
+        // Чи вважається товар залежалим (пролежав понад StaleDays днів)
+        static bool IsStale(double days)
+        {
+            return days > StaleDays;
+        }
+
+        // Завіз одного виду в один день тижня (стебел): детермінована формула 20-65
+        static int GetDeliveryQty(int row, int col)
+        {
+            return 20 + (row * 7 + col * 11) % 10 * 5;
+        }
+
+        // ---------- Пункт 2: таблиця ціни зі знижкою ----------
+
+        // Поки що межі й крок задані константами; введення з перевіркою додам окремим кроком
         static void ShowDiscountTable()
         {
-            const double basePrice = 120.0;   // початкова ціна рослини, грн
-            const double dayDiscount = 0.04;  // знижка за кожен день зберігання (4 %)
+            PrintDiscountTable(0.0, 8.0, 0.5);
+        }
 
-            double from = 0.0;   // початок проміжку, днів
-            double to = 8.0;     // кінець проміжку, днів
-            double step = 0.5;   // дробовий крок
-
+        // Табулювання: ціна залежно від кількості днів від from до to з кроком step
+        static void PrintDiscountTable(double from, double to, double step)
+        {
             Console.WriteLine("Ціна рослини залежно від тривалості зберігання");
             Console.WriteLine($"{"Днів",8}{"Знижка, %",12}{"Ціна, грн",14}{"Примітка",14}");
             Console.WriteLine(new string('-', 48));
@@ -88,71 +121,71 @@ namespace FlowerShop
             // 1e-9 — запас, щоб остання стрічка не зникла через похибку дробових чисел
             for (double days = from; days <= to + 1e-9; days += step)
             {
-                double discount = dayDiscount * days * 100;        // знижка у відсотках
-                double price = basePrice * (1 - dayDiscount * days); // ціна зі знижкою
-                string note = days > 7 ? "залежався" : "";         // позначка для товару понад 7 днів
+                double discount = CalculateDiscountPercent(DayDiscount, days);
+                double price = CalculatePrice(BasePrice, DayDiscount, days);
+                string note = IsStale(days) ? "залежався" : "";
 
                 Console.WriteLine($"{days,8:F1}{discount,12:F1}{price,14:F2}{note,14}");
             }
         }
 
-        // Пункт 3: таблиця з двома входами (види × дні тижня) з підсумками
+        // ---------- Пункт 3: таблиця завозу ----------
+
+        // Питає розміри таблиці; -1 означає помилку вводу
         static void ShowDeliveryTable()
         {
-            string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї",
-                               "Лілії", "Гербери", "Півонії", "Фікуси" };
-            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
-
-            // Розміри таблиці питаємо в користувача; -1 означає помилку вводу
-            int rows = ReadInRange($"Кількість видів (1-{kinds.Length}): ", kinds.Length);
+            int rows = ReadInRange($"Кількість видів (1-{Kinds.Length}): ", Kinds.Length);
             if (rows < 0)
             {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {kinds.Length}. Таблицю не побудовано.");
+                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {Kinds.Length}. Таблицю не побудовано.");
                 return;
             }
 
-            int cols = ReadInRange($"Кількість днів (1-{days.Length}): ", days.Length);
+            int cols = ReadInRange($"Кількість днів (1-{WeekDays.Length}): ", WeekDays.Length);
             if (cols < 0)
             {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {days.Length}. Таблицю не побудовано.");
+                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {WeekDays.Length}. Таблицю не побудовано.");
                 return;
             }
 
-            int[] colSums = new int[cols]; // підсумки по стовпцях
-            int grandTotal = 0;            // загальний підсумок
+            Console.WriteLine();
+            PrintDeliveryTable(rows, cols);
+        }
+
+        // Таблиця «види × дні тижня» з підсумками по рядках, стовпцях і загальним
+        static void PrintDeliveryTable(int rows, int cols)
+        {
+            int[] colSums = new int[cols];
+            int grandTotal = 0;
             int lineWidth = 14 + 8 * (cols + 1);
 
-            Console.WriteLine();
             Console.WriteLine("Завіз квітів за тиждень (стебел на день)");
 
-            // Шапка друкується до зовнішнього циклу
             Console.Write($"{"Вид",-14}");
             for (int col = 0; col < cols; col++)
             {
-                Console.Write($"{days[col],8}");
+                Console.Write($"{WeekDays[col],8}");
             }
             Console.WriteLine($"{"Разом",8}");
             Console.WriteLine(new string('-', lineWidth));
 
-            // Зовнішній цикл — рядки, внутрішній — стовпці
             for (int row = 0; row < rows; row++)
             {
-                int rowSum = 0; // лічильник підсумку рядка: свіжий для кожного рядка
-                Console.Write($"{kinds[row],-14}");
+                int rowSum = 0; // свіжий лічильник для кожного рядка
+                Console.Write($"{Kinds[row],-14}");
 
                 for (int col = 0; col < cols; col++)
                 {
-                    int qty = 20 + (row * 7 + col * 11) % 10 * 5; // 20-65 стебел
+                    int qty = GetDeliveryQty(row, col);
                     rowSum += qty;
                     colSums[col] += qty;
                     Console.Write($"{qty,8}");
                 }
 
                 grandTotal += rowSum;
-                Console.WriteLine($"{rowSum,8}"); // новий рядок — після внутрішнього циклу
+                Console.WriteLine($"{rowSum,8}");
             }
 
-            // Рядок підсумків по стовпцях і загальний підсумок
             Console.WriteLine(new string('-', lineWidth));
             Console.Write($"{"Разом",-14}");
             for (int col = 0; col < cols; col++)
