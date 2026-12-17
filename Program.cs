@@ -54,6 +54,7 @@ namespace FlowerShop
                         Console.WriteLine($"Позицій у списку: {count}.");
                         Pause();
                         break;
+                    case "8": ShowPassingDemo(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -75,6 +76,7 @@ namespace FlowerShop
             Console.WriteLine("5 — показати список цін");
             Console.WriteLine("6 — показати статистику");
             Console.WriteLine("7 — видалити позицію за номером");
+            Console.WriteLine("8 — дослід: значиме й посилальне передавання");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -328,6 +330,51 @@ namespace FlowerShop
             Console.WriteLine($"Сума цін:         {sum:F2} грн");
             Console.WriteLine($"Середня ціна:     {average:F2} грн");
             Console.WriteLine($"Найдорожча:       {max:F2} грн (№ {number})");
+        }
+
+        // ---------- Дослід: значиме проти посилального ----------
+
+        // Намагається змінити int-параметр: змінюється лише копія
+        static void TryChangeInt(int value)
+        {
+            value = value + 100;
+            Console.WriteLine($"  всередині TryChangeInt: value = {value}");
+        }
+
+        // Змінює елемент масиву: масив один і той самий, тому зміна видна ззовні
+        static void ChangeElement(double[] values)
+        {
+            values[0] = values[0] + 100;
+            Console.WriteLine($"  всередині ChangeElement: values[0] = {values[0]}");
+        }
+
+        // Пастка: підміна масиву цілком змінює лише копію посилання
+        static void ReplaceArray(double[] values)
+        {
+            values = new double[] { 1, 2, 3 };
+            Console.WriteLine($"  всередині ReplaceArray: values[0] = {values[0]}");
+        }
+
+        // Виводить стан до й після кожного виклику
+        static void ShowPassingDemo()
+        {
+            int price = 50;
+            double[] prices = { 50, 70, 90 };
+
+            Console.WriteLine("1. Значиме (int) без ref");
+            Console.WriteLine($"  до:    price = {price}");
+            TryChangeInt(price);
+            Console.WriteLine($"  після: price = {price}");
+
+            Console.WriteLine("2. Посилальне (масив): зміна елемента");
+            Console.WriteLine($"  до:    prices[0] = {prices[0]}");
+            ChangeElement(prices);
+            Console.WriteLine($"  після: prices[0] = {prices[0]}");
+
+            Console.WriteLine("3. Посилальне (масив): підміна цілком");
+            Console.WriteLine($"  до:    prices[0] = {prices[0]}");
+            ReplaceArray(prices);
+            Console.WriteLine($"  після: prices[0] = {prices[0]}");
         }
 
         // ---------- Введення з перевіркою ----------
