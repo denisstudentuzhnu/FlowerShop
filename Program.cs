@@ -11,6 +11,7 @@ namespace FlowerShop
         const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
         const double MaxDays = 25.0;      // за 25 днів знижка сягає 100 %, далі ціна була б від'ємною
         const int Capacity = 100;         // місткість сховища (однакова для всіх масивів)
+        const int MaxName = 50;           // довжина назви рослини (у таблиці обрізається через Fit)
         const int CatCapacity = 20;       // місткість довідника видів
         const int MaxQuantity = 10000;    // верхня межа кількості, шт
         const double MaxPrice = 10000.0;  // верхня межа ціни одного запису, грн
@@ -277,7 +278,7 @@ namespace FlowerShop
                 return;
             }
 
-            string name = ReadName("Назва рослини (до 22 символів): ", 22);
+            string name = ReadName($"Назва рослини (до {MaxName} символів): ", MaxName);
             int kindId = PickCategory(-1);
             string height = ReadText("Висота (наприклад, 40-50 см): ", 12);
             double price = ReadDouble($"Ціна, грн (0,01-{MaxPrice}): ", 0.01, MaxPrice);
@@ -362,11 +363,19 @@ namespace FlowerShop
             Console.WriteLine(new string('-', 90));
         }
 
+        // Лабораторна 13: рівно width символів. Задовге значення обрізається з «…»,
+        // закоротке доповнюється пробілами (ширина у форматуванні — лише мінімум).
+        static string Fit(string value, int width)
+        {
+            if (value.Length <= width) return value.PadRight(width);   // Substring на короткому рядку кинув би виняток
+            return value.Substring(0, width - 1) + "…";                // «…» займає одну позицію
+        }
+
         // Один рядок таблиці: запис з індексом i
         static void PrintRow(int i)
         {
             string water = needsWater[i] ? "так" : "ні";
-            Console.WriteLine($"{ids[i],4}{names[i],-23}{CategoryName(kindIds[i]),-13}{heights[i],-12}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
+            Console.WriteLine($"{ids[i],4}{Fit(names[i], 22)} {Fit(CategoryName(kindIds[i]), 12)} {Fit(heights[i], 12)}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
         }
 
         // Пункт 7: пошук за частиною назви (виводить усі збіги й їх кількість)
@@ -446,7 +455,7 @@ namespace FlowerShop
             }
 
             Console.WriteLine("Порожній Enter лишає поле без змін.");
-            names[index] = EditName($"Назва [{names[index]}]: ", names[index], 22);
+            names[index] = EditName($"Назва [{names[index]}]: ", names[index], MaxName);
             kindIds[index] = PickCategory(kindIds[index]);
             heights[index] = EditText($"Висота [{heights[index]}]: ", heights[index], 12);
             prices[index] = EditDouble($"Ціна [{prices[index]:F2}] (0,01-{MaxPrice}): ", prices[index], 0.01, MaxPrice);
