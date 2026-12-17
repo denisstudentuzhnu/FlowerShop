@@ -62,6 +62,67 @@ namespace FlowerShop
                                "Лілії", "Гербери", "Півонії", "Фікуси" };
             string[] weekDays = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
 
+            // Поки ніхто не увійшов, доступний лише екран входу
+            while (AuthScreen())
+            {
+                RunMenu(kinds, weekDays);
+                currentUser = -1;   // вийшов з облікового запису — знову екран входу
+            }
+            Console.WriteLine("До побачення.");
+        }
+
+        // Екран входу; false — вихід із програми, true — хтось увійшов
+        static bool AuthScreen()
+        {
+            while (true)
+            {
+                Console.WriteLine("=== Вхід у застосунок ===");
+                Console.WriteLine("1 — увійти");
+                Console.WriteLine("2 — зареєструватися");
+                Console.WriteLine("0 — вихід");
+                Console.Write("Ваш вибір: ");
+                string choice = Console.ReadLine();
+                Console.WriteLine();
+
+                if (choice == "1")
+                {
+                    int user = Login();
+                    if (user >= 0)
+                    {
+                        currentUser = user;
+                        Console.WriteLine($"Вітаємо, {fullNames[user]} ({roles[user]}).");
+                        Pause();
+                        return true;
+                    }
+                }
+                else if (choice == "2") Register();
+                else if (choice == "0") return false;
+                else Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
+                Pause();
+            }
+        }
+
+        // Вхід: індекс користувача або -1. Одне повідомлення на обидві помилки,
+        // щоб сторонній не міг з'ясувати, які логіни існують
+        static int Login()
+        {
+            string login = ReadText("Логін: ", 1, 20);
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+            for (int i = 0; i < userCount; i++)
+            {
+                if (logins[i].ToLower() == login.ToLower() && hashes[i] == hash && userActive[i])
+                {
+                    return i;
+                }
+            }
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+
+        // Головне меню сеансу; повертається, коли користувач вибирає «вийти»
+        static void RunMenu(string[] kinds, string[] weekDays)
+        {
             bool running = true;
 
             while (running)
@@ -88,7 +149,7 @@ namespace FlowerShop
                     case "14": ToggleCategory(); Pause(); break;
                     case "15": ShowPivot(); Pause(); break;
                     case "16": CharExperiment(); Pause(); break;
-                    case "0": running = false; Console.WriteLine("До побачення."); break;
+                    case "0": running = false; Console.WriteLine("Ви вийшли з облікового запису."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
                         Pause();
@@ -101,24 +162,25 @@ namespace FlowerShop
 
         static void ShowMenu()
         {
-            Console.WriteLine("=== Квітковий магазин ===");
+            bool admin = roles[currentUser] == RoleAdmin;
+            Console.WriteLine($"=== Квітковий магазин === {logins[currentUser]} ({roles[currentUser]})");
             Console.WriteLine("1 — довідка про застосунок");
             Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
             Console.WriteLine("3 — завіз квітів за тиждень");
             Console.WriteLine("4 — показати всі позиції");
-            Console.WriteLine("5 — додати позицію");
-            Console.WriteLine("6 — заповнити тестовими даними");
+            if (admin) Console.WriteLine("5 — додати позицію");
+            if (admin) Console.WriteLine("6 — заповнити тестовими даними");
             Console.WriteLine("7 — пошук за частиною тексту (усі поля)");
             Console.WriteLine("8 — пошук за діапазоном ціни");
-            Console.WriteLine("9 — змінити позицію");
-            Console.WriteLine("10 — видалити позицію");
+            if (admin) Console.WriteLine("9 — змінити позицію");
+            if (admin) Console.WriteLine("10 — видалити позицію");
             Console.WriteLine("11 — підсумки");
             Console.WriteLine("12 — довідник видів");
-            Console.WriteLine("13 — додати вид у довідник");
-            Console.WriteLine("14 — вимкнути / увімкнути вид");
+            if (admin) Console.WriteLine("13 — додати вид у довідник");
+            if (admin) Console.WriteLine("14 — вимкнути / увімкнути вид");
             Console.WriteLine("15 — зведена таблиця (види × місяці)");
             Console.WriteLine("16 — дослід із кодами символів");
-            Console.WriteLine("0 — вихід");
+            Console.WriteLine("0 — вийти з облікового запису");
             Console.Write("Ваш вибір: ");
         }
 
