@@ -1487,9 +1487,11 @@ namespace FlowerShop
         static void CsvMenu()
         {
             Console.WriteLine("1 — експорт записів у CSV");
+            Console.WriteLine("2 — імпорт записів з CSV");
             Console.WriteLine("0 — назад");
             string choice = Console.ReadLine();
             if (choice == "1") ExportCsv();
+            else if (choice == "2") ImportCsv();
         }
 
         static void ExportCsv()
@@ -1525,6 +1527,138 @@ namespace FlowerShop
             {
                 Console.WriteLine($"Не вдалося записати: {e.Message}");
                 Console.WriteLine("Можливо, файл відкритий в Excel.");
+            }
+        }
+
+        // Розбирає один рядок CSV з урахуванням лапок у буфер parts.
+        // Повертає кількість полів; -1 — лапки не закрито.
+        static int SplitCsvLine(string line, string[] parts)
+        {
+            int n = 0;
+            StringBuilder cur = new StringBuilder();
+            bool inQuotes = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (inQuotes)
+                {
+                    if (ch == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"') { cur.Append('"'); i++; }   // «""» — одна лапка
+                        else inQuotes = false;
+                    }
+                    else cur.Append(ch);
+                }
+                else if (ch == '"') inQuotes = true;
+                else if (ch == CsvSeparator[0])
+                {
+                    if (n < parts.Length) parts[n] = cur.ToString();
+                    n++;
+                    cur.Clear();
+                }
+                else cur.Append(ch);
+            }
+            if (inQuotes) return -1;
+            if (n < parts.Length) parts[n] = cur.ToString();
+            return n + 1;
+        }
+
+        // Читає файл; null — не вдалося (причину вже показано)
+        static string[] ReadCsvLines(string path)
+        {
+            try
+            {
+                return File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати файл: {e.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel.");
+            }
+            return null;
+        }
+
+        static void ImportCsv()
+        {
+            string[] lines = ReadCsvLines(PathTo(AskFileName()));
+            if (lines == null) return;
+
+            bool replace = false;
+            if (replace)
+            {
+                count = 0;       // чистимо лише після того, як файл успішно прочитано
+                nextId = 1;
+                dirty = true;
+            }
+
+            string[] parts = new string[MaxCsvParts];
+            string[] problems = new string[lines.Length];   // відкинуті рядки з причинами
+            int read = 0, accepted = 0, rejected = 0, outside = 0;
+
+            // Заголовок: перший непорожній рядок, у якого перше поле — не число
+            int start = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;
+                int fields = SplitCsvLine(lines[i], parts);
+                if (fields >= 1 && !int.TryParse(parts[0].Trim(), out int firstNumber))
+                {
+                    start = i + 1;
+                    Console.WriteLine("Заголовок пропущено.");
+                }
+                break;
+            }
+
+            for (int i = start; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;   // порожній рядок — не запис
+                read++;
+                if (count == Capacity)
+                {
+                    Console.WriteLine("Сховище переповнене, решту рядків пропущено.");
+                    break;
+                }
+
+                int n = SplitCsvLine(lines[i], parts);
+                int id = 0, kindId = 0, quantity = 0;
+                double price = 0;
+                DateTime date = DateTime.MinValue;
+                string reason = null;
+
+                if (n == -1) reason = "не закрито лапки";
+                else if (n != CsvFields) reason = $"полів {n} замість {CsvFields}";
+                else if (!int.TryParse(parts[0].Trim(), out id)) reason = $"код «{parts[0]}» не є числом";
+                else if (parts[1].Trim().Length == 0) reason = "порожня назва";
+                else if (parts[1].Trim().Length > MaxName) reason = $"назва довша за {MaxName} символів";
+                else if (!int.TryParse(parts[2].Trim(), out kindId)) reason = $"код виду «{parts[2]}» не є числом";
+                else if (CategoryIndex(kindId) == -1) reason = $"виду з кодом {kindId} немає в довіднику";
+                else if (!double.TryParse(parts[4].Trim(), NumberStyles.AllowDecimalPoint,
+                                          CultureInfo.InvariantCulture, out price)) reason = $"ціна «{parts[4]}» не є числом";
+                else if (price > MaxPrice) reason = $"ціна {price} більша за {MaxPrice}";
+                else if (!int.TryParse(parts[5].Trim(), out quantity)) reason = $"кількість «{parts[5]}» не є числом";
+                else if (quantity < 0 || quantity > MaxQuantity) reason = $"кількість {quantity} поза межами 0–{MaxQuantity}";
+                else if (!DateTime.TryParseExact(parts[6].Trim(), "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                                                 DateTimeStyles.None, out date)) reason = $"дата «{parts[6]}» не існує або не у форматі дд.мм.рррр";
+                else if (date > DateTime.Today) reason = $"дата {parts[6]} у майбутньому";
+                else if (parts[7].Trim() != "1" && parts[7].Trim() != "0") reason = $"«{parts[7]}» — очікується 1 або 0";
+
+                if (reason != null)
+                {
+                    problems[rejected] = $"рядок {i + 1}: {reason}";
+                    rejected++;
+                    continue;
+                }
+                // код із файлу не використовуємо: AddRecord видає новий, тож дублів не буде
+                AddRecord(parts[1].Trim(), kindId, parts[3].Trim(), price, quantity, date, parts[7].Trim() == "1");
+                accepted++;
+            }
+
+            Console.WriteLine($"Прочитано рядків: {read}");
+            Console.WriteLine($"Прийнято: {accepted}");
+            Console.WriteLine($"Відкинуто: {rejected}");
+            for (int i = 0; i < rejected; i++)
+            {
+                Console.WriteLine("  " + problems[i]);
             }
         }
 
