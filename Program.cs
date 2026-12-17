@@ -11,7 +11,8 @@ namespace FlowerShop
         const double StaleDays = 7.0;     // після скількох днів товар вважається залежалим
         const double MaxDays = 25.0;      // за 25 днів знижка сягає 100 %, далі ціна була б від'ємною
         const int Capacity = 100;         // місткість сховища (однакова для всіх масивів)
-        const int KindCount = 8;          // кількість видів у довіднику (поки що вводиться кодом)
+        const int KindCount = 8;          // кількість видів (поки що вводиться кодом)
+        const int CatCapacity = 20;       // місткість довідника видів
         const int MaxQuantity = 10000;    // верхня межа кількості, шт
         const double MaxPrice = 10000.0;  // верхня межа ціни одного запису, грн
 
@@ -19,7 +20,7 @@ namespace FlowerShop
         // ---------- Сховище: паралельні масиви (один запис = один індекс) ----------
         static int[] ids = new int[Capacity];                 // код (призначає програма)
         static string[] names = new string[Capacity];         // назва рослини
-        static int[] kindIds = new int[Capacity];             // код виду (довідник буде в роботі 12)
+        static int[] kindIds = new int[Capacity];             // код виду (посилання на довідник)
         static string[] heights = new string[Capacity];       // висота
         static double[] prices = new double[Capacity];        // ціна, грн
         static int[] quantities = new int[Capacity];          // кількість, шт
@@ -27,6 +28,14 @@ namespace FlowerShop
         static bool[] needsWater = new bool[Capacity];        // потребує поливу
         static int count = 0;    // скільки комірок зайнято
         static int nextId = 1;   // наступний код; окремо від count
+
+        // ---------- Довідник видів: паралельні масиви ----------
+        static int[] catIds = new int[CatCapacity];           // код виду
+        static string[] catNames = new string[CatCapacity];   // назва виду (унікальна)
+        static bool[] catActive = new bool[CatCapacity];      // чи пропонується при додаванні запису
+        static int catCount = 0;
+        static int nextCatId = 1;
+
 
         static void Main(string[] args)
         {
@@ -57,6 +66,8 @@ namespace FlowerShop
                     case "9": EditItem(); Pause(); break;
                     case "10": DeleteItem(); Pause(); break;
                     case "11": ShowSummary(); Pause(); break;
+                    case "12": PrintCategories(); Pause(); break;
+                    case "13": AddCategory(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -82,6 +93,8 @@ namespace FlowerShop
             Console.WriteLine("9 — змінити позицію");
             Console.WriteLine("10 — видалити позицію");
             Console.WriteLine("11 — підсумки");
+            Console.WriteLine("12 — довідник видів");
+            Console.WriteLine("13 — додати вид у довідник");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -604,6 +617,93 @@ namespace FlowerShop
             Console.WriteLine($"Найбільша ціна:               {maxPrice:F2} грн (позиція №{maxId})");
             Console.WriteLine($"Найменша ціна:                {minPrice:F2} грн (позиція №{minId})");
             Console.WriteLine($"Середня ціна:                 {avgPrice:F2} грн");
+        }
+
+
+        // ---------- Лабораторна 12: довідник видів ----------
+
+        // Код у назву; для невідомого коду — заглушка, а не падіння
+        static string CategoryName(int id)
+        {
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catIds[i] == id) return catNames[i];
+            }
+            return "(невідома)";
+        }
+
+        // Код у позицію довідника або -1
+        static int CategoryIndex(int id)
+        {
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catIds[i] == id) return i;
+            }
+            return -1;
+        }
+
+        static int CountActiveCategories()
+        {
+            int result = 0;
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i]) result++;
+            }
+            return result;
+        }
+
+        // Єдине місце запису в масиви довідника; назва вже перевірена
+        static void AddCategoryRecord(string name)
+        {
+            catIds[catCount] = nextCatId;
+            catNames[catCount] = name;
+            catActive[catCount] = true;
+            catCount++;
+            nextCatId++;
+        }
+
+        // Пошук назви без урахування регістру: позиція або -1
+        static int FindCategoryByName(string name)
+        {
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catNames[i].ToLower() == name.ToLower()) return i;
+            }
+            return -1;
+        }
+
+        // Пункт 12: перегляд довідника з позначкою активності
+        static void PrintCategories()
+        {
+            if (catCount == 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+            Console.WriteLine($"{"Код",4}  {"Назва",-13}{"Стан",-10}");
+            Console.WriteLine(new string('-', 29));
+            for (int i = 0; i < catCount; i++)
+            {
+                Console.WriteLine($"{catIds[i],4}  {catNames[i],-13}{(catActive[i] ? "активний" : "вимкнений"),-10}");
+            }
+        }
+
+        // Пункт 13: додавання виду з перевіркою унікальності назви
+        static void AddCategory()
+        {
+            if (catCount == CatCapacity)
+            {
+                Console.WriteLine("Довідник заповнений.");
+                return;
+            }
+            string name = ReadText("Назва виду (до 12 символів): ", 12);
+            if (FindCategoryByName(name) != -1)
+            {
+                Console.WriteLine("Такий вид уже є.");
+                return;
+            }
+            AddCategoryRecord(name);
+            Console.WriteLine($"Додано вид №{catIds[catCount - 1]}: {name}.");
         }
 
         // ---------- Введення з перевіркою ----------
