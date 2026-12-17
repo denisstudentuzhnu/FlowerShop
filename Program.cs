@@ -15,12 +15,7 @@ namespace FlowerShop
 
             while (running)
             {
-                Console.WriteLine("=== Квітковий магазин ===");
-                Console.WriteLine("1 — довідка про застосунок");
-                Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
-                Console.WriteLine("3 — завіз квітів за тиждень");
-                Console.WriteLine("0 — вихід");
-                Console.Write("Ваш вибір: ");
+                ShowMenu();
 
                 // Читаємо рядок, а не число: Enter або літера не призведуть до падіння
                 string choice = Console.ReadLine();
@@ -28,28 +23,27 @@ namespace FlowerShop
 
                 switch (choice)
                 {
-                    case "1":
-                        ShowAbout();
-                        Pause();
-                        break;
-                    case "2":
-                        ShowDiscountTable();
-                        Pause();
-                        break;
-                    case "3":
-                        ShowDeliveryTable();
-                        Pause();
-                        break;
-                    case "0":
-                        running = false;
-                        Console.WriteLine("До побачення.");
-                        break;
+                    case "1": ShowAbout(); Pause(); break;
+                    case "2": ShowDiscountTable(); Pause(); break;
+                    case "3": ShowDeliveryTable(); Pause(); break;
+                    case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
                         Pause();
                         break;
                 }
             }
+        }
+
+        // Показує головне меню й підказку для вибору
+        static void ShowMenu()
+        {
+            Console.WriteLine("=== Квітковий магазин ===");
+            Console.WriteLine("1 — довідка про застосунок");
+            Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
+            Console.WriteLine("3 — завіз квітів за тиждень");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
         }
 
         // Пауза після дії, щоб результат не зник разом із очищенням екрана
