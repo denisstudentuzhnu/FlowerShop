@@ -49,6 +49,7 @@ namespace FlowerShop
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ShowDiscountTable(); Pause(); break;
                     case "3": ShowDeliveryTable(kinds, weekDays); Pause(); break;
+                    case "4": PrintItems(); Pause(); break;
                     case "5": AddItem(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
@@ -67,6 +68,7 @@ namespace FlowerShop
             Console.WriteLine("1 — довідка про застосунок");
             Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
             Console.WriteLine("3 — завіз квітів за тиждень");
+            Console.WriteLine("4 — показати всі позиції");
             Console.WriteLine("5 — додати позицію");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
@@ -249,6 +251,27 @@ namespace FlowerShop
 
             AddRecord(name, kindId, height, price, quantity, date, water);
             Console.WriteLine($"Додано позицію №{ids[count - 1]}.");
+        }
+
+        // Пункт 4: таблиця всіх позицій; перебір до count, а не до Length
+        static void PrintItems()
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            Console.WriteLine($"{"№",4}{"Назва",-22}{"Вид",5}{"Висота",-12}{"Ціна, грн",10}{"К-сть",7}{"Дата завозу",13}{"Полив",8}");
+            Console.WriteLine(new string('-', 81));
+
+            for (int i = 0; i < count; i++)
+            {
+                string water = needsWater[i] ? "так" : "ні";
+                Console.WriteLine($"{ids[i],4}{names[i],-22}{kindIds[i],5}{heights[i],-12}{prices[i],10:F2}{quantities[i],7}{deliveryDates[i],13:dd.MM.yyyy}{water,8}");
+            }
+
+            Console.WriteLine($"\nЗаписів: {count}.");
         }
         // ---------- Введення з перевіркою ----------
 
