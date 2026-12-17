@@ -51,6 +51,7 @@ namespace FlowerShop
                     case "3": ShowDeliveryTable(kinds, weekDays); Pause(); break;
                     case "4": PrintItems(); Pause(); break;
                     case "5": AddItem(); Pause(); break;
+                    case "6": FillSample(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -70,6 +71,7 @@ namespace FlowerShop
             Console.WriteLine("3 — завіз квітів за тиждень");
             Console.WriteLine("4 — показати всі позиції");
             Console.WriteLine("5 — додати позицію");
+            Console.WriteLine("6 — заповнити тестовими даними");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -272,6 +274,41 @@ namespace FlowerShop
             }
 
             Console.WriteLine($"\nЗаписів: {count}.");
+            Console.WriteLine($"Залежалих (понад {StaleDays} днів): {CountStale(deliveryDates, count, DateTime.Today)}");
+        }
+
+        // Підсумкова величина: скільки позицій залежалося (IsStale). Нічого не виводить;
+        // порожнє сховище дає 0 — ділення тут немає
+        static int CountStale(DateTime[] dates, int itemCount, DateTime today)
+        {
+            int result = 0;
+            for (int i = 0; i < itemCount; i++)
+            {
+                if (IsStale((today - dates[i]).TotalDays))
+                {
+                    result++;
+                }
+            }
+            return result;
+        }
+
+        // Пункт 6: готові записи без запитань; дати рахуються від сьогодні
+        static void FillSample()
+        {
+            if (count + 6 > Capacity)
+            {
+                Console.WriteLine("Недостатньо місця для тестових даних.");
+                return;
+            }
+
+            DateTime today = DateTime.Today;
+            AddRecord("Троянди червоні", 1, "50-60 см", 85.5, 40, today.AddDays(-2), false);
+            AddRecord("Тюльпани жовті", 2, "30-40 см", 32.0, 120, today.AddDays(-9), false);
+            AddRecord("Орхідея фаленопсис", 4, "40-50 см", 450.0, 8, today.AddDays(-5), true);
+            AddRecord("Хризантема біла", 3, "60-70 см", 64.9, 60, today.AddDays(-12), false);
+            AddRecord("Фікус Бенджаміна", 8, "100-120 см", 380.0, 5, today.AddDays(-1), true);
+            AddRecord("Півонії рожеві", 7, "40-50 см", 99.0, 35, today.AddDays(-8), false);
+            Console.WriteLine($"Додано 6 тестових позицій. Усього: {count}.");
         }
         // ---------- Введення з перевіркою ----------
 
