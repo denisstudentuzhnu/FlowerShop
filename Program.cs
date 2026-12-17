@@ -49,6 +49,7 @@ namespace FlowerShop
                     case "1": ShowAbout(); Pause(); break;
                     case "2": ShowDiscountTable(); Pause(); break;
                     case "3": ShowDeliveryTable(kinds, weekDays); Pause(); break;
+                    case "5": AddItem(); Pause(); break;
                     case "0": running = false; Console.WriteLine("До побачення."); break;
                     default:
                         Console.WriteLine("Немає такого пункту. Спробуйте ще раз.");
@@ -66,6 +67,7 @@ namespace FlowerShop
             Console.WriteLine("1 — довідка про застосунок");
             Console.WriteLine("2 — таблиця ціни зі знижкою за залежалість");
             Console.WriteLine("3 — завіз квітів за тиждень");
+            Console.WriteLine("5 — додати позицію");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -208,6 +210,46 @@ namespace FlowerShop
         }
 
 
+        // ---------- Сховище позицій ----------
+
+        // Єдине місце, де значення потрапляють у масиви: усі вісім комірок
+        // з одним індексом count заповнюються разом, тому записи не розсинхронізуються.
+        // Місткість перевіряє той, хто викликає, до введення даних.
+        static void AddRecord(string name, int kindId, string height, double price,
+                              int quantity, DateTime deliveryDate, bool water)
+        {
+            ids[count] = nextId;
+            names[count] = name;
+            kindIds[count] = kindId;
+            heights[count] = height;
+            prices[count] = price;
+            quantities[count] = quantity;
+            deliveryDates[count] = deliveryDate;
+            needsWater[count] = water;
+            count++;   // лише після всіх присвоєнь
+            nextId++;
+        }
+
+        // Пункт 5: збирає всі поля у локальні змінні й лише потім пише в масиви
+        static void AddItem()
+        {
+            if (count == Capacity)
+            {
+                Console.WriteLine("Сховище заповнене.");
+                return;
+            }
+
+            string name = ReadText("Назва рослини (до 22 символів): ", 22);
+            int kindId = ReadInt($"Код виду (1-{KindCount}): ", 1, KindCount);
+            string height = ReadText("Висота (наприклад, 40-50 см): ", 12);
+            double price = ReadDouble($"Ціна, грн (0,01-{MaxPrice}): ", 0.01, MaxPrice);
+            int quantity = ReadInt($"Кількість, шт (1-{MaxQuantity}): ", 1, MaxQuantity);
+            DateTime date = ReadDate("Дата завозу (дд.мм.рррр): ");
+            bool water = ReadBool("Потребує поливу (так/ні): ");
+
+            AddRecord(name, kindId, height, price, quantity, date, water);
+            Console.WriteLine($"Додано позицію №{ids[count - 1]}.");
+        }
         // ---------- Введення з перевіркою ----------
 
         // Читає дробове число з межами [min, max]; питає знову, доки не отримає прийнятне.
@@ -260,5 +302,61 @@ namespace FlowerShop
             }
         }
 
+        // Рядок: не порожній після Trim, не довший за maxLen
+        static string ReadText(string prompt, int maxLen)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Console.ReadLine();
+                text = text == null ? "" : text.Trim();
+
+                if (text.Length == 0)
+                {
+                    Console.WriteLine("Помилка: рядок не може бути порожнім.");
+                }
+                else if (text.Length > maxLen)
+                {
+                    Console.WriteLine($"Помилка: не більше {maxLen} символів.");
+                }
+                else
+                {
+                    return text;
+                }
+            }
+        }
+
+        // Дата у форматі дд.мм.рррр, не пізніше за сьогодні
+        static DateTime ReadDate(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Console.ReadLine();
+
+                if (text != null &&
+                    DateTime.TryParseExact(text.Trim(), "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                                           DateTimeStyles.None, out DateTime value) &&
+                    value <= DateTime.Today)
+                {
+                    return value;
+                }
+                Console.WriteLine("Помилка: дата у форматі дд.мм.рррр, не пізніше за сьогоднішню.");
+            }
+        }
+
+        // «так» / «ні» без урахування регістру
+        static bool ReadBool(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? "").Trim().ToLower();
+
+                if (text == "так") return true;
+                if (text == "ні") return false;
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
+            }
+        }
     }
 }
