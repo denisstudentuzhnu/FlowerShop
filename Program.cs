@@ -37,7 +37,7 @@ namespace FlowerShop
                         Pause();
                         break;
                     case "3":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowDeliveryTable();
                         Pause();
                         break;
                     case "0":
@@ -99,6 +99,44 @@ namespace FlowerShop
                 string note = days > 7 ? "залежався" : "";         // позначка для товару понад 7 днів
 
                 Console.WriteLine($"{days,8:F1}{discount,12:F1}{price,14:F2}{note,14}");
+            }
+        }
+
+        // Пункт 3: таблиця з двома входами (види × дні тижня), кількість стебел за день
+        static void ShowDeliveryTable()
+        {
+            string[] kinds = { "Троянди", "Тюльпани", "Хризантеми", "Орхідеї" };
+            string[] days = { "Пн", "Вт", "Ср", "Чт", "Пт" };
+
+            int rows = kinds.Length;
+            int cols = days.Length;
+            int lineWidth = 14 + 8 * (cols + 1);
+
+            Console.WriteLine("Завіз квітів за тиждень (стебел на день)");
+
+            // Шапка друкується до зовнішнього циклу
+            Console.Write($"{"Вид",-14}");
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write($"{days[col],8}");
+            }
+            Console.WriteLine($"{"Разом",8}");
+            Console.WriteLine(new string('-', lineWidth));
+
+            // Зовнішній цикл — рядки, внутрішній — стовпці
+            for (int row = 0; row < rows; row++)
+            {
+                int rowSum = 0; // лічильник підсумку рядка: свіжий для кожного рядка
+                Console.Write($"{kinds[row],-14}");
+
+                for (int col = 0; col < cols; col++)
+                {
+                    int qty = 20 + (row * 7 + col * 11) % 10 * 5; // 20-65 стебел
+                    rowSum += qty;
+                    Console.Write($"{qty,8}");
+                }
+
+                Console.WriteLine($"{rowSum,8}"); // новий рядок — після внутрішнього циклу
             }
         }
     }
