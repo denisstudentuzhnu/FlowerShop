@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Text;
 
 namespace FlowerShop
@@ -105,10 +106,15 @@ namespace FlowerShop
 
         // ---------- Пункт 2: таблиця ціни зі знижкою ----------
 
-        // Поки що межі й крок задані константами; введення з перевіркою додам окремим кроком
+        // Питає межі й крок у користувача та будує таблицю
         static void ShowDiscountTable()
         {
-            PrintDiscountTable(0.0, 8.0, 0.5);
+            double from = ReadDouble($"Початок проміжку, днів (0-{MaxDays}): ", 0, MaxDays);
+            double to = ReadDouble($"Кінець проміжку, днів ({from}-{MaxDays}): ", from, MaxDays);
+            double step = ReadDouble("Крок, днів (0,1-25): ", 0.1, MaxDays);
+
+            Console.WriteLine();
+            PrintDiscountTable(from, to, step);
         }
 
         // Табулювання: ціна залежно від кількості днів від from до to з кроком step
@@ -131,22 +137,11 @@ namespace FlowerShop
 
         // ---------- Пункт 3: таблиця завозу ----------
 
-        // Питає розміри таблиці; -1 означає помилку вводу
+        // Питає розміри таблиці та будує її
         static void ShowDeliveryTable()
         {
-            int rows = ReadInRange($"Кількість видів (1-{Kinds.Length}): ", Kinds.Length);
-            if (rows < 0)
-            {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {Kinds.Length}. Таблицю не побудовано.");
-                return;
-            }
-
-            int cols = ReadInRange($"Кількість днів (1-{WeekDays.Length}): ", WeekDays.Length);
-            if (cols < 0)
-            {
-                Console.WriteLine($"Помилка: потрібне ціле число від 1 до {WeekDays.Length}. Таблицю не побудовано.");
-                return;
-            }
+            int rows = ReadInt($"Кількість видів (1-{Kinds.Length}): ", 1, Kinds.Length);
+            int cols = ReadInt($"Кількість днів (1-{WeekDays.Length}): ", 1, WeekDays.Length);
 
             Console.WriteLine();
             PrintDeliveryTable(rows, cols);
@@ -195,17 +190,56 @@ namespace FlowerShop
             Console.WriteLine($"{grandTotal,8}");
         }
 
-        // Читає ціле число від 1 до max; при будь-якій помилці повертає -1
-        static int ReadInRange(string prompt, int max)
-        {
-            Console.Write(prompt);
-            string text = Console.ReadLine();
+        // ---------- Введення з перевіркою ----------
 
-            if (int.TryParse(text, out int value) && value >= 1 && value <= max)
+        // Читає дробове число з межами [min, max]; питає знову, доки не отримає прийнятне.
+        // Приймає і кому, і крапку як роздільник.
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
             {
-                return value;
+                Console.Write(prompt);
+                string text = Console.ReadLine();
+
+                // InvariantCulture: розбір не залежить від налаштувань ОС
+                if (text == null ||
+                    !double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float,
+                                     CultureInfo.InvariantCulture, out double value))
+                {
+                    Console.WriteLine("Помилка: потрібне число (наприклад, 2,5).");
+                }
+                else if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: число має бути від {min} до {max}.");
+                }
+                else
+                {
+                    return value;
+                }
             }
-            return -1;
+        }
+
+        // Читає ціле число з межами [min, max]; питає знову, доки не отримає прийнятне
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Console.ReadLine();
+
+                if (!int.TryParse(text, out int value))
+                {
+                    Console.WriteLine("Помилка: потрібне ціле число.");
+                }
+                else if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: число має бути від {min} до {max}.");
+                }
+                else
+                {
+                    return value;
+                }
+            }
         }
     }
 }
