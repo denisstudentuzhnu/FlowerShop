@@ -277,7 +277,7 @@ namespace FlowerShop
                 return;
             }
 
-            string name = ReadText("Назва рослини (до 22 символів): ", 22);
+            string name = ReadName("Назва рослини (до 22 символів): ", 22);
             int kindId = PickCategory(-1);
             string height = ReadText("Висота (наприклад, 40-50 см): ", 12);
             double price = ReadDouble($"Ціна, грн (0,01-{MaxPrice}): ", 0.01, MaxPrice);
@@ -446,7 +446,7 @@ namespace FlowerShop
             }
 
             Console.WriteLine("Порожній Enter лишає поле без змін.");
-            names[index] = EditText($"Назва [{names[index]}]: ", names[index], 22);
+            names[index] = EditName($"Назва [{names[index]}]: ", names[index], 22);
             kindIds[index] = PickCategory(kindIds[index]);
             heights[index] = EditText($"Висота [{heights[index]}]: ", heights[index], 12);
             prices[index] = EditDouble($"Ціна [{prices[index]:F2}] (0,01-{MaxPrice}): ", prices[index], 0.01, MaxPrice);
@@ -732,7 +732,7 @@ namespace FlowerShop
                 Console.WriteLine("Довідник заповнений.");
                 return;
             }
-            string name = ReadText("Назва виду (до 12 символів): ", 12);
+            string name = ReadName("Назва виду (до 12 символів): ", 12);
             if (FindCategoryByName(name) != -1)
             {
                 Console.WriteLine("Такий вид уже є.");
@@ -979,6 +979,57 @@ namespace FlowerShop
                 {
                     return text;
                 }
+            }
+        }
+
+        // Перевірка за змістом: літери, пробіли, дефіси й апострофи; щонайменше дві літери.
+        // Дефіс і апостроф дозволені окремо, бо інакше «Пилип'юк» чи «Петренко-Коваль» не пройдуть.
+        static bool LooksLikeName(string value)
+        {
+            int letters = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];                 // char порівнюємо з 'а', а не з "а"
+                if (char.IsLetter(c)) letters++;
+                else if (c != ' ' && c != '-' && c != '\'' && c != '’') return false;
+            }
+            return letters >= 2;
+        }
+
+        // Назва: нормалізація + довжина + перевірка за змістом
+        static string ReadName(string prompt, int maxLen)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Normalize(Console.ReadLine());
+
+                if (text.Length == 0)
+                    Console.WriteLine("Помилка: рядок не може бути порожнім.");
+                else if (text.Length > maxLen)
+                    Console.WriteLine($"Помилка: не більше {maxLen} символів.");
+                else if (!LooksLikeName(text))
+                    Console.WriteLine("Помилка: лише літери, пробіли, дефіси й апострофи, щонайменше дві літери.");
+                else
+                    return text;
+            }
+        }
+
+        // Те саме для редагування: порожній ввід лишає поточне значення
+        static string EditName(string prompt, string current, int maxLen)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = Normalize(Console.ReadLine());
+
+                if (text.Length == 0) return current;
+                if (text.Length > maxLen)
+                    Console.WriteLine($"Помилка: не більше {maxLen} символів.");
+                else if (!LooksLikeName(text))
+                    Console.WriteLine("Помилка: лише літери, пробіли, дефіси й апострофи, щонайменше дві літери.");
+                else
+                    return text;
             }
         }
 
