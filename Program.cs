@@ -505,7 +505,7 @@ namespace FlowerShop
             while (true)
             {
                 Console.Write(prompt);
-                string text = (Console.ReadLine() ?? "").Trim();
+                string text = Normalize(Console.ReadLine());
 
                 if (text.Length == 0) return current;
                 if (text.Length <= maxLen) return text;
@@ -945,14 +945,27 @@ namespace FlowerShop
             }
         }
 
-        // Рядок: не порожній після Trim, не довший за maxLen
+        // Лабораторна 13: нормалізація тексту. Рядок незмінний, тому результат
+        // треба повертати й присвоювати: Trim прибирає краї, цикл стискає
+        // подвійні пробіли всередині (за один прохід три пробіли стають двома).
+        static string Normalize(string input)
+        {
+            if (input == null) return "";
+            string result = input.Trim();
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+            return result;
+        }
+
+        // Рядок: не порожній після нормалізації, не довший за maxLen
         static string ReadText(string prompt, int maxLen)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string text = Console.ReadLine();
-                text = text == null ? "" : text.Trim();
+                string text = Normalize(Console.ReadLine());
 
                 if (text.Length == 0)
                 {
